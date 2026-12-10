@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Penjengukan Santri</title>
 <style>
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;font-family:system-ui,Arial,sans-serif;color:#fff;background:#0b3d2e center/cover no-repeat fixed}
@@ -339,10 +340,10 @@ function hasilCos(r){
 
 // ===== HELPER YOUTUBE & TTS (SHARED ADMIN & TV) =====
 function parseYT(url){
-  const u=String(url||'').trim();if(!u)return{vid:'',list:''};
+  const u=String(url||'').replace(/\s+/g,'').trim();if(!u)return{vid:'',list:''};
   let vid='',list='';
   const lm=u.match(/[?&]list=([a-zA-Z0-9_-]+)/);if(lm)list=lm[1];
-  const vm=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/)||(/^[a-zA-Z0-9_-]{11}$/.test(u)?[u,u]:null);
+  const vm=u.match(/(?:(?:www\.|m\.|music\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/)||(/^[a-zA-Z0-9_-]{11}$/.test(u)?[u,u]:null);
   if(vm)vid=vm[1];
   if(!vid&&!list&&/^[a-zA-Z0-9_-]{12,}$/.test(u))list=u;
   return{vid:vid,list:list};
@@ -414,16 +415,36 @@ function bangunST(){
   '<div class="card"><h3>⏰ Batas kembali default</h3><small>Berlaku untuk semua santri, kecuali yang diberi batas khusus.</small><div class="rw"><input type="time" step="1" id="bdef">'+pre('bdef')+'<button class="y" id="bdefB">Simpan default</button></div></div>'+
   '<div class="card"><h3>👤 Batas khusus per santri</h3><small>Tanda ★ berarti bukan default. Cari santri, ubah jamnya, tekan Set. Atau centang beberapa santri lalu terapkan sekaligus.</small><div class="rw"><input type="search" id="sq" placeholder="🔍 Cari nama santri…" style="flex:1;min-width:220px"><select id="sk"></select></div><div class="rw"><label><input type="checkbox" id="sall"> Centang semua hasil</label><input type="time" step="1" id="bblk" value="16:00:00">'+pre('bblk')+'</div><div class="rw"><button class="y" id="bAp">✔ Terapkan ke yang dicentang</button><button class="n" id="bRs">↺ Kembalikan ke default</button><span id="nc"></span></div><div class="bd" style="max-height:60vh;overflow:auto;margin-top:14px"><table><thead><tr><th></th><th>Nama</th><th>Kelas</th><th>Batas</th><th>Ubah</th></tr></thead><tbody id="tbS"></tbody></table></div></div>';
 
-  const updYtPrev=()=>{const p=parseYT($('#svYt').value);$('#svYtPrev').textContent=p.vid||p.list?('Terdeteksi: '+(p.vid?'Video ID '+p.vid:'')+(p.vid&&p.list?' + ':'')+(p.list?'Playlist '+p.list:'')):'Kosong / belum valid'};
+  const updYtPrev=()=>{const raw=$('#svYt').value.trim(),p=parseYT(raw);$('#svYtPrev').style.color=(!raw||p.vid||p.list)?'#34d399':'#f87171';$('#svYtPrev').textContent=!raw?'Kosong (tanpa video)':(p.vid||p.list?('Terdeteksi: '+(p.vid?'Video ID '+p.vid:'')+(p.vid&&p.list?' + ':'')+(p.list?'Playlist '+p.list:'')):'URL YouTube tidak valid')};
   $('#svYt').oninput=updYtPrev;
   $('#svSave').onclick=async()=>{
-    const pl={aksi:'svis_save',youtube_url:$('#svYt').value.trim(),running_text:$('#svTick').value.trim(),durasi_maks:$('#svDur').value.trim()||'60',jam_tutup:$('#svTutup').value||'16:30',konsultasi_url:$('#svKonUrl').value.trim(),konsultasi_pin:$('#svKonPin').value.trim()};
-    D.svis=Object.assign({},D.svis||{},pl);$('#svMsg').textContent='Menyimpan ke Config_SVIS…';
-    const r=await kirim(pl);emit('svis',[0]);
-    $('#svMsg').textContent=r&&r.status==='OK'?'✔ Tersimpan ke Config_SVIS ('+jam()+')':'⚠ Antre disimpan';
+    const ytRaw=$('#svYt').value.trim();
+    const ytParsed=parseYT(ytRaw);
+    if(ytRaw&&!ytParsed.vid&&!ytParsed.list){
+      $('#svMsg').style.color='#f87171';
+      $('#svMsg').textContent='❌ Link YouTube tidak valid! Gunakan link video atau playlist YouTube.';
+      return;
+    }
+    const pl={aksi:'svis_save',youtube_url:ytRaw,running_text:$('#svTick').value.trim(),durasi_maks:$('#svDur').value.trim()||'60',jam_tutup:$('#svTutup').value||'16:30',konsultasi_url:$('#svKonUrl').value.trim(),konsultasi_pin:$('#svKonPin').value.trim()};
+    D.svis=Object.assign({},D.svis||{},pl);
+    $('#svMsg').style.color='#fbbf24';
+    $('#svMsg').textContent='Menyimpan ke Config_SVIS…';
+    const r=await kirim(pl);
+    emit('svis',[0]);
+    if(r&&r.status==='OK'&&r.svis){
+      $('#svMsg').style.color='#34d399';
+      $('#svMsg').textContent='✔ Tersimpan ke Config_SVIS ('+jam()+')';
+    }else if(r&&r.status==='OK'&&!r.svis){
+      $('#svMsg').style.color='#f87171';
+      $('#svMsg').textContent='⚠ Apps Script belum di-deploy New Version!';
+    }else{
+      $('#svMsg').style.color='#fbbf24';
+      $('#svMsg').textContent='⚠ Antre disimpan (cek koneksi)';
+    }
   };
   $('#svTtsTest').onclick=()=>{
     ttsBicara('Perhatian, ini adalah tes suara pengumuman sistem informasi penjengukan santri Pesantren As Shidqu.');
+    $('#svMsg').style.color='#38bdf8';
     $('#svMsg').textContent='🔊 Memutar tes suara TTS Bahasa Indonesia…';
   };
 
@@ -606,9 +627,9 @@ async function muatCuacaKuningan(){
   try{
     const c=JSON.parse(localStorage.getItem(key)||'null');
     if(c&&Date.now()-c.t<10*60*1000&&$('#tvWeather')){$('#tvWeather').innerHTML=c.html;return}
-    const r=await fetch('https://api.open-meteo.com/v2/forecast?latitude=-6.9765&longitude=108.4841&current=temperature_2m,weather_code&timezone=Asia%2FJakarta');
+    const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=-6.9765&longitude=108.4841&current=temperature_2m,weather_code&timezone=Asia%2FJakarta');
     const j=await r.json();
-    if(j&&j.current){
+    if(j&&j.current&&j.current.temperature_2m!==undefined){
       const html=tvWmoLabel(j.current.weather_code)+' <b>'+Math.round(j.current.temperature_2m)+'°C</b> <small style="color:#94A3B8">Kuningan</small>';
       localStorage.setItem(key,JSON.stringify({t:Date.now(),html:html}));
       if($('#tvWeather'))$('#tvWeather').innerHTML=html;
@@ -1013,10 +1034,10 @@ async function runHealthChecks(){
   const sv=svisCfg(),d=tglTodayKey(),[y,m,day]=d.split('-');
   const checks=await Promise.all([
     probe(async()=>{const r=await fetch(API+'?'+new URLSearchParams({pin:PIN,action:'dyn',sejak:'0',client:'PANTAU'}));const j=await r.json();if(j.status==='PIN_SALAH')throw new Error('PIN salah');return{http:r.status,det:'Exec server: '+(j.execution_ms||0)+' ms'}}),
-    probe(async()=>{const r=await fetch(API+'?'+new URLSearchParams({pin:PIN,action:'svis_get',client:'PANTAU'}));const j=await r.json();if(!j.svis)throw new Error('Config_SVIS kosong');return{http:r.status,det:'Tutup '+j.svis.jam_tutup+' · Maks '+j.svis.durasi_maks+'m'}}),
-    probe(async()=>{const u=sv.konsultasi_url;if(!u)throw new Error('URL Konsultasi kosong');const r=await fetch(u,{method:'POST',body:JSON.stringify({aksi:'ping',pin:sv.konsultasi_pin||PIN})});const j=await r.json();return{http:r.status,det:'Status: '+(j.status||'OK')}}),
+    probe(async()=>{const r=await fetch(API+'?'+new URLSearchParams({pin:PIN,action:'svis_get',client:'PANTAU'}));const j=await r.json();if(!j.svis)throw new Error('Config_SVIS kosong — deploy ulang Apps Script New Version');return{http:r.status,det:'Tutup '+j.svis.jam_tutup+' · Maks '+j.svis.durasi_maks+'m'}}),
+    probe(async()=>{const u=sv.konsultasi_url;if(!u)throw new Error('URL Konsultasi kosong');const r=await fetch(u,{method:'POST',body:JSON.stringify({aksi:'ping',pin:sv.konsultasi_pin||PIN})});const j=await r.json();if(j.status==='PIN_SALAH')return{st:'ok',http:r.status,det:'Endpoint Aktif (atur PIN Konsultasi di Admin jika berbeda)'};return{http:r.status,det:'Status: '+(j.status||'OK')}}),
     probe(async()=>{const r=await fetch('https://api.myquran.com/v2/sholat/jadwal/1213/'+y+'/'+m+'/'+day);const j=await r.json();if(!j.status)throw new Error('Jadwal invalid');return{http:r.status,det:'Maghrib '+j.data.jadwal.maghrib+' WIB'}}),
-    probe(async()=>{const r=await fetch('https://api.open-meteo.com/v2/forecast?latitude=-6.9765&longitude=108.4841&current=temperature_2m&timezone=Asia%2FJakarta');const j=await r.json();return{http:r.status,det:'Suhu Kuningan '+j.current.temperature_2m+'°C'}}),
+    probe(async()=>{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=-6.9765&longitude=108.4841&current=temperature_2m&timezone=Asia%2FJakarta');const j=await r.json();if(!j.current||j.current.temperature_2m===undefined)throw new Error('Data cuaca kosong');return{http:r.status,det:'Suhu Kuningan '+j.current.temperature_2m+'°C'}}),
     probe(async()=>{const p=parseYT(sv.youtube_url);if(!p.vid&&!p.list)return{st:'warn',http:'—',det:'URL YouTube belum diisi di Admin'};const u=p.vid?('https://www.youtube.com/watch?v='+p.vid):('https://www.youtube.com/playlist?list='+p.list);const r=await fetch('https://www.youtube.com/oembed?url='+encodeURIComponent(u)+'&format=json');if(!r.ok)throw new Error('Video tidak tersedia / tidak embeddable');const j=await r.json();return{http:r.status,det:'Valid: '+String(j.title||'OK').slice(0,45)}})
   ]);
   const titles=['Google Apps Script (Data Pusat)','Google Sheets Config_SVIS','Endpoint Loket Konsultasi','API Jadwal Sholat Kemenag (1213)','API Cuaca Kuningan (Open-Meteo)','Validasi Embed YouTube'];
