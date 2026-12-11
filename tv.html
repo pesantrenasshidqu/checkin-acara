@@ -462,7 +462,18 @@ function renderST(){if(!D||!$('#tbS'))return;const sk=$('#sk'),kls=[...new Set(D
   if(sk.options.length!==kls.length+1)sk.innerHTML='<option value="">Semua kelas</option>'+kls.map(k=>'<option>'+esc(k)+'</option>').join('');
   const bd=$('#bdef');if(document.activeElement!==bd)bd.value=BT();
   const sv=svisCfg();
-  if($('#svYt')&&!$('#svYt').dataset.init){$('#svYt').value=sv.youtube_url||'';$('#svTick').value=sv.running_text||'';$('#svDur').value=sv.durasi_maks||'60';$('#svTutup').value=sv.jam_tutup||'16:30';$('#svKonUrl').value=sv.konsultasi_url||'';$('#svKonPin').value=sv.konsultasi_pin||'';$('#svYt').dataset.init='1';const p=parseYT($('#svYt').value);$('#svYtPrev').textContent=p.vid||p.list?('Terdeteksi: '+(p.vid?'Video ID '+p.vid:'')+(p.vid&&p.list?' + ':'')+(p.list?'Playlist '+p.list:'')):''}
+  if($('#svYt')&&!$('#svYt').dataset.init){
+    $('#svYt').value=sv.youtube_url||'';
+    $('#svTick').value=sv.running_text||'';
+    $('#svDur').value=sv.durasi_maks||'60';
+    const jtM=String(sv.jam_tutup||'16:30').match(/(\d{2}:\d{2})/);
+    $('#svTutup').value=jtM?jtM[1]:'16:30';
+    $('#svKonUrl').value=sv.konsultasi_url||'';
+    $('#svKonPin').value=sv.konsultasi_pin||'';
+    $('#svYt').dataset.init='1';
+    const p=parseYT($('#svYt').value);
+    $('#svYtPrev').textContent=p.vid||p.list?('Terdeteksi: '+(p.vid?'Video ID '+p.vid:'')+(p.vid&&p.list?' + ':'')+(p.list?'Playlist '+p.list:'')):'';
+  }
   const m=dn(),L=hitST();
   $('#tbS').innerHTML=L.slice(0,100).map(a=>{const bt=(m[a[0]]||[])[4];return '<tr><td><input type="checkbox" data-r="'+a[0]+'"'+(cek[a[0]]?' checked':'')+'></td><td>'+esc(a[1])+'</td><td>'+esc(a[5])+'</td><td>'+flap(bt||BT())+(bt?' ★':'')+'</td><td><input type="time" step="1" data-r="'+a[0]+'" value="'+(bt||BT())+'"> <button class="y" data-r="'+a[0]+'">Set</button></td></tr>'}).join('')+(L.length>100?'<tr><td colspan="5" style="opacity:.6">…'+(L.length-100)+' lagi, persempit pencarian</td></tr>':'')}
 function bangunSC(){
@@ -544,7 +555,7 @@ function initTV(){
     '<div id="svis">'+
       '<div class="tv-hdr">'+
         '<div class="tv-brand"><img src="'+LOGO_SRC+'" alt="As-Shidqu"><div><h1>SVIS — STUDENT VISITATION INFORMATION SYSTEM</h1><span>PESANTREN AS-SHIDQU · KUNINGAN</span></div></div>'+
-        '<div id="tvGate" class="tv-gate">🟢 GERBANG BUKA • TUTUP 16:30</div>'+
+        '<div id="tvGate" class="tv-gate">🟢 GERBANG BUKA</div>'+
         '<div class="tv-right-hdr"><div class="tv-weather" id="tvWeather">⛅ <span>Memuat cuaca…</span></div><div class="tv-clock"><b id="tvJam">--:--:-- WIB</b><small id="tvTgl">---</small></div></div>'+
       '</div>'+
       '<div class="tv-body">'+
@@ -904,12 +915,14 @@ function tvClockTick(){
   if($('#tvTgl'))$('#tvTgl').textContent=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now);
   renderSholatGrid();
 
-  const jt=(sv.jam_tutup||'16:30').slice(0,5),jtSec=sc2(jt+':00'),sisaGate=jtSec-nSec;
+  const jtMatch=String(sv.jam_tutup||'16:30').match(/(\d{2}:\d{2})/);
+  const jt=jtMatch?jtMatch[1]:'16:30';
+  const jtSec=sc2(jt+':00'),sisaGate=jtSec-nSec;
   const gEl=$('#tvGate');
   if(gEl){
     if(sisaGate<=0){gEl.className='tv-gate closed';gEl.textContent='🔴 WAKTU JENGUK SELESAI'}
-    else if(sisaGate<=1800){gEl.className='tv-gate warn';gEl.textContent='🟡 GERBANG BUKA • TUTUP '+jt+' ('+Math.ceil(sisaGate/60)+'m)'}
-    else{gEl.className='tv-gate';gEl.textContent='🟢 GERBANG BUKA • TUTUP '+jt}
+    else if(sisaGate<=1800){gEl.className='tv-gate warn';gEl.textContent='🟡 GERBANG SEGERA TUTUP'}
+    else{gEl.className='tv-gate';gEl.textContent='🟢 GERBANG BUKA'}
   }
 
   const pop=$('#tvPopup');if(!pop)return;
