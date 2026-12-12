@@ -1,368 +1,755 @@
-<!doctype html>
-<html lang="id"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,">
-<title>Checkin Konsultasi Santri</title>
-<style>
-*{box-sizing:border-box}html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Arial,sans-serif;color:#fff;background:#062e22;overflow:hidden}
-.wrap{height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12px 16px 18px}
-#snd{position:fixed;top:12px;left:12px;width:44px;height:44px;border-radius:50%;border:2px solid #fff5;background:#0006;color:#fff;font-size:18px;cursor:pointer;z-index:30}
-#stBar{position:fixed;top:14px;right:16px;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:#0006;border:1px solid #fff3;z-index:30}
-.cam-box{position:relative;width:min(360px,78vw);height:165px;background:#0a0e12;border:2px solid #fff3;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;flex:none}
-.cam-box video{width:100%;height:100%;object-fit:cover}
-.cam-reticle{position:absolute;inset:24px 68px;border:2px solid transparent;pointer-events:none}
-.cam-reticle::before,.cam-reticle::after{content:'';position:absolute;width:28px;height:28px;border-color:#fff;border-style:solid}
-.cam-reticle::before{bottom:0;left:0;border-width:0 0 3px 3px}
-.cam-reticle::after{bottom:0;right:0;border-width:0 3px 3px 0}
-.cam-ph{text-align:center;font-size:12px;letter-spacing:.08em;color:#cbd5e1;font-weight:800}
-
-.card{width:min(760px,95vw);border-radius:22px;padding:24px 28px;background:linear-gradient(160deg,#128353,#0b6b43);border:2px solid #34d39966;box-shadow:0 24px 70px #000a;transition:all .15s ease}
-.card.warn{background:linear-gradient(160deg,#b45309,#78350f);border-color:#fbbf2488}
-.card.bad{background:linear-gradient(160deg,#b91c1c,#7f1d1d);border-color:#f8717188}
-.card.idle{background:linear-gradient(160deg,#0f3d2e,#08281e);border-color:#fff2}
-
-.top-row{display:flex;align-items:center;gap:20px;margin-bottom:18px}
-.ico{width:84px;height:84px;border-radius:20px;background:#fff2;border:2px solid #fff5;display:flex;align-items:center;justify-content:center;font-size:46px;font-weight:900;flex:none}
-.kicker{font-size:12px;font-weight:800;letter-spacing:.14em;opacity:.85;text-transform:uppercase}
-.headline{font-size:clamp(30px,4.5vw,52px);font-weight:900;line-height:1.05;margin:4px 0}
-.subline{font-size:15px;opacity:.92}
-
-.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
-.fld{background:#00000026;border:1px solid #ffffff2b;border-radius:14px;padding:12px 16px}
-.fld label{display:block;font-size:11px;font-weight:800;letter-spacing:.12em;opacity:.78;text-transform:uppercase;margin-bottom:4px}
-.fld b{display:block;font-size:clamp(18px,2.2vw,24px);font-weight:800;line-height:1.2}
-.fld.full{margin-bottom:12px}
-
-.cta{width:100%;padding:15px;border-radius:14px;background:#ffffff24;border:1.5px solid #ffffff4d;text-align:center;font-size:clamp(20px,2.6vw,28px);font-weight:900;letter-spacing:.05em}
-.foot{font-size:12px;opacity:.88;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
-.foot button{background:#fff2;color:#fff;border:1px solid #fff4;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer}
-
-.ov{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
-.box{background:#fff;color:#111;border-radius:18px;padding:24px;width:min(420px,92vw)}
-.box h2{margin:0 0 12px}
-.box input{width:100%;font-size:22px;padding:13px;border-radius:12px;border:2px solid #cbd5e1}
-.box button{width:100%;margin-top:14px;padding:14px;font-size:20px;font-weight:800;border:0;border-radius:12px;background:#16a34a;color:#fff;cursor:pointer}
-</style></head><body>
-<button id="snd" title="Suara">🔊</button>
-<div id="stBar">⚡ Menghubungkan…</div>
-<input id="sc" inputmode="none" autocomplete="off" style="position:fixed;left:-400px;top:0;opacity:.01">
-
-<div class="wrap">
-  <div class="cam-box">
-    <video id="camVid" autoplay muted playsinline></video>
-    <div id="camPh" class="cam-ph">KAMERA / SCANNER BARCODE SIAP</div>
-    <div class="cam-reticle"></div>
-  </div>
-
-  <div class="card idle" id="card">
-    <div class="top-row">
-      <div class="ico" id="cIco">📷</div>
-      <div>
-        <div class="kicker" id="cKicker">CHECKIN KONSULTASI SANTRI</div>
-        <div class="headline" id="cTitle">SIAP SCAN QR / BARCODE</div>
-        <div class="subline" id="cSub">Arahkan kartu konsultasi ke scanner atau kamera.</div>
-      </div>
-    </div>
-    <div class="grid-2">
-      <div class="fld"><label id="lAyah">BPK</label><b id="fAyah">—</b></div>
-      <div class="fld"><label id="lIbu">IBU</label><b id="fIbu">—</b></div>
-    </div>
-    <div class="fld full"><label>WALI SANTRI DARI</label><b id="fSantri">—</b></div>
-    <div class="grid-2">
-      <div class="fld"><label id="lAlamat">ALAMAT</label><b id="fAlamat">—</b></div>
-      <div class="fld"><label>KELAS</label><b id="fKelas">—</b></div>
-    </div>
-    <div class="cta" id="cCta">MENUNGGU SCAN KARTU</div>
-  </div>
-
-  <div class="foot">
-    <span id="camSt">● Scanner aktif</span>
-    <button id="btnManual">⌨ Input Manual</button>
-    <button id="btnSync">↻ Sinkron Data (<span id="cntDb">0</span>)</button>
-    <button id="btnPin">🔑 PIN</button>
-  </div>
-</div>
-
-<div class="ov" id="lg"><div class="box"><h2>PIN Petugas Konsultasi</h2><input type="password" id="pinInp" placeholder="Masukkan PIN (default: 1234)"><button id="pinGo">Simpan &amp; Muat Data</button></div></div>
-
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script>
-const API_KONSULTASI = 'https://script.google.com/macros/s/AKfycbwtyJETQdfBVQNaaQO0GV6L2IMXVXhyeL0QNMahOo1fBhAQXzCygHQMKHl60Y0tKi4/exec';
-const FIREBASE = {
-  apiKey: 'AIzaSyD_r7jhz6vlGp8bv-zi6pS3rzDkqm1sXBY',
-  authDomain: 'qr-code-5c645.firebaseapp.com',
-  databaseURL: 'https://qr-code-5c645-default-rtdb.asia-southeast1.firebasedatabase.app',
-  projectId: 'qr-code-5c645'
-};
-
-const $ = s => document.querySelector(s);
-let PIN = localStorage.getItem('pinKonsultasi') || '1234';
-let DB_MAP = {}, SCANNED = {}, ANTREAN = [], snd = true, AC = null, lastKode = '', lastTs = 0;
-
-try { DB_MAP = JSON.parse(localStorage.getItem('kons_db_map') || '{}'); } catch (e) {}
-try { SCANNED = JSON.parse(localStorage.getItem('kons_scanned') || '{}'); } catch (e) {}
-try { ANTREAN = JSON.parse(localStorage.getItem('kons_queue') || '[]'); } catch (e) {}
-
-const jamWib = () => new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-}).format(new Date());
-
-// ===== AUDIO =====
-function beep(f, t, d, type) {
-  if (!snd) return;
-  try {
-    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
-    if (AC.state === 'suspended') AC.resume();
-    const o = AC.createOscillator(), g = AC.createGain();
-    o.type = type || 'sine'; o.frequency.value = f; o.connect(g); g.connect(AC.destination);
-    const s = AC.currentTime + t;
-    g.gain.setValueAtTime(.28, s); g.gain.exponentialRampToValueAtTime(.001, s + d);
-    o.start(s); o.stop(s + d);
-  } catch (e) {}
-}
-const sOk = () => { beep(880, 0, .16); beep(1175, .14, .25); };
-const sWarn = () => { beep(320, 0, .22, 'square'); beep(320, .26, .22, 'square'); };
-const sErr = () => beep(180, 0, .45, 'sawtooth');
-$('#snd').onclick = () => { snd = !snd; $('#snd').textContent = snd ? '🔊' : '🔇'; };
-
-// ===== FIREBASE REALTIME PUSH KE SVIS TV (< 100 ms) =====
-if (!firebase.apps.length) firebase.initializeApp(FIREBASE);
-const FB = firebase.database();
-let fbConnected = false;
-FB.ref('.info/connected').on('value', s => {
-  fbConnected = !!s.val();
-  $('#stBar').textContent = fbConnected ? '⚡ Firebase Realtime Aktif' : '⚠ Firebase Terputus';
-});
-
-function pushKeTV(payload) {
-  FB.ref('konsultasi/terakhir').set(Object.assign({
-    id: String(Date.now()),
-    waktu: jamWib().slice(0, 5),
-    ts: firebase.database.ServerValue.TIMESTAMP
-  }, payload)).catch(err => {
-    $('#stBar').textContent = '❌ Firebase Rules Ditolak: ' + (err.code || err.message);
-  });
-}
-
-// ===== SINKRON CACHE LOKAL & ANTREAN SHEETS =====
-function simpanCache() {
-  try {
-    localStorage.setItem('kons_db_map', JSON.stringify(DB_MAP));
-    localStorage.setItem('kons_scanned', JSON.stringify(SCANNED));
-    localStorage.setItem('kons_queue', JSON.stringify(ANTREAN));
-  } catch (e) {}
-  $('#cntDb').textContent = Object.keys(DB_MAP).length;
-}
-
-async function muatDaftarDariServer() {
-  $('#cntDb').textContent = Object.keys(DB_MAP).length;
-  try {
-    const res = await fetch(API_KONSULTASI, {
-      method: 'POST',
-      body: JSON.stringify({ aksi: 'list', pin: PIN })
-    });
-    const r = await res.json();
-    if (r.status === 'PIN_SALAH') {
-      $('#lg').style.display = 'flex';
-      $('#pinInp').focus();
-      return;
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#063c2d">
+  <title>Checkin Konsultasi Santri</title>
+  <style>
+    :root { color-scheme: dark; --hijau:#087b52; --hijau-tua:#064e3b; --putih:#fff; --kuning:#b98500; --merah:#ad1e1e; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; font-family:Arial,Helvetica,sans-serif; background:#052b20; color:#fff; overflow-x:hidden; }
+    body.mode-layar { background:#022c22; }
+    #videoLatar { position:fixed; inset:0; z-index:0; overflow:hidden; background:#022c22; pointer-events:none; }
+    #videoLatar video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+    #videoLatar .gelap { position:absolute; inset:0; background:rgba(0,0,0,.48); }
+    .wrap { position:relative; z-index:1; width:min(980px,100%); margin:0 auto; padding:12px 18px 24px; text-align:center; }
+    .logo { display:block; width:clamp(100px,12vw,155px); max-height:115px; object-fit:contain; margin:0 auto 3px; filter:drop-shadow(0 2px 5px rgba(0,0,0,.5)); }
+    h1 { margin:4px 0 8px; font-size:clamp(27px,3vw,42px); color:#fff; font-weight:900; text-shadow:0 2px 8px rgba(0,0,0,.65); }
+    #stat { margin:0 auto 14px; font-size:clamp(16px,2vw,24px); font-weight:800; color:#d1fae5; text-shadow:0 2px 6px rgba(0,0,0,.7); }
+    #login { width:min(500px,100%); margin:22px auto 0; padding:20px; border:1px solid rgba(255,255,255,.28); border-radius:16px; background:rgba(3,35,26,.82); box-shadow:0 12px 30px rgba(0,0,0,.18); }
+    #login p { margin:0 0 12px; font-size:18px; font-weight:700; }
+    .baris { display:flex; gap:8px; margin-top:10px; }
+    input,button { min-width:0; border:1px solid rgba(255,255,255,.25); border-radius:9px; padding:12px 13px; font:inherit; }
+    input { flex:1; background:#fff; color:#111827; }
+    button { cursor:pointer; background:#087b52; color:#fff; border:0; font-weight:800; }
+    button:focus-visible,input:focus-visible { outline:3px solid #facc15; outline-offset:2px; }
+    #app[hidden],#login[hidden] { display:none !important; }
+    #app { margin:0 auto; }
+    #reader { width:min(500px,100%); margin:14px auto 0; overflow:hidden; border-radius:14px; background:#000; }
+    .kotak { width:min(930px,100%); margin:14px auto 0; padding:clamp(20px,3vw,38px); border-radius:24px; border:1px solid rgba(255,255,255,.68); background:rgba(255,255,255,.96); color:#073b2e; text-align:center; box-shadow:0 18px 45px rgba(0,0,0,.2); font-size:clamp(18px,2.2vw,28px); }
+    .kotak .judul { font-size:clamp(24px,3.4vw,38px); font-weight:900; margin-bottom:10px; }
+    .kotak.valid { color:#fff; background:linear-gradient(145deg,#079b6a 0%,#087b52 56%,#075c43 100%); border-color:rgba(255,255,255,.7); }
+    .kotak.sudah { color:#fff; background:linear-gradient(145deg,#d4a400 0%,#ae7b00 58%,#825a00 100%); border-color:#fff0b3; }
+    .kotak.palsu,.kotak.error { color:#fff; background:linear-gradient(145deg,#c52222 0%,#a71919 58%,#7f1717 100%); border-color:#ffd5d5; }
+    .hasil-hero { display:flex; align-items:center; justify-content:center; gap:clamp(14px,2vw,28px); width:min(1060px,100%); margin:0 auto 18px; text-align:left; }
+    .hero-icon { display:flex; align-items:center; justify-content:center; flex:0 0 clamp(66px,7vw,104px); width:clamp(66px,7vw,104px); height:clamp(66px,7vw,104px); border:1px solid rgba(255,255,255,.72); border-radius:28px; background:rgba(255,255,255,.14); box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 12px 26px rgba(0,0,0,.12); font-size:clamp(38px,4.3vw,66px); font-weight:900; line-height:1; }
+    .hero-copy { min-width:0; }
+    .hero-eyebrow { margin-bottom:7px; font-size:clamp(10px,1vw,15px); font-weight:900; letter-spacing:.16em; text-transform:uppercase; opacity:.82; }
+    .hero-title { font-size:clamp(28px,4vw,62px); font-weight:1000; line-height:1.02; letter-spacing:-.025em; text-wrap:balance; }
+    .hero-subtitle { margin-top:8px; font-size:clamp(14px,1.45vw,22px); opacity:.88; }
+    .lencana { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:7px 17px; border:1px solid rgba(255,255,255,.62); border-radius:999px; background:rgba(255,255,255,.14); font-size:clamp(13px,1.25vw,19px); font-weight:900; letter-spacing:.075em; }
+    .rincian, .rincian-layar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(8px,1.05vw,14px); width:min(1120px,100%); margin:18px auto 0; text-align:left; line-height:1.25; }
+    .rincian > div, .rincian-layar > div { position:relative; display:flex; flex-direction:column; justify-content:center; gap:7px; min-width:0; min-height:clamp(76px,8vw,112px); padding:clamp(13px,1.45vw,21px) clamp(15px,1.6vw,24px); overflow-wrap:anywhere; border:1px solid rgba(255,255,255,.24); border-radius:17px; border-left:4px solid rgba(255,255,255,.72); background:linear-gradient(135deg,rgba(0,0,0,.14),rgba(255,255,255,.08)); box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 5px 16px rgba(0,0,0,.06); }
+    .rincian > div:nth-child(3), .rincian-layar > div:nth-child(3) { grid-column:1 / -1; }
+    .rincian strong, .rincian-layar strong { display:block; color:rgba(255,255,255,.75); font-size:clamp(10px,.95vw,15px); font-weight:900; letter-spacing:.12em; text-transform:uppercase; }
+    .rincian span, .rincian-layar span { display:block; color:#fff; font-size:clamp(17px,2vw,30px); font-weight:750; line-height:1.2; }
+    .rincian > div:nth-child(3) span, .rincian-layar > div:nth-child(3) span { font-size:clamp(20px,2.45vw,36px); }
+    .cta, .cta-layar { display:flex; align-items:center; justify-content:center; gap:12px; width:min(900px,100%); margin:clamp(16px,2vw,26px) auto 0; padding:clamp(14px,1.8vw,24px); border:1px solid rgba(255,255,255,.55); border-radius:18px; background:rgba(255,255,255,.13); box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 10px 22px rgba(0,0,0,.08); font-size:clamp(24px,3.4vw,52px); font-weight:1000; line-height:1.05; letter-spacing:.035em; }
+    .cta::before, .cta-layar::before { content:'✓'; display:flex; align-items:center; justify-content:center; width:1.15em; height:1.15em; flex:0 0 1.15em; border:2px solid rgba(255,255,255,.72); border-radius:50%; font-size:.62em; }
+    .sub-layar { margin:12px auto 0; font-size:clamp(14px,1.45vw,22px); opacity:.9; }
+    .waktu-chip { display:inline-flex; align-items:center; justify-content:center; gap:10px; margin:18px auto 0; padding:12px 19px; border:1px solid rgba(255,255,255,.35); border-radius:14px; background:rgba(0,0,0,.13); font-size:clamp(14px,1.45vw,22px); font-weight:750; }
+    .waktu-chip::before { content:'◷'; font-size:1.35em; }
+    .kode-ditolak { display:flex; flex-direction:column; align-items:center; gap:7px; width:min(650px,94%); margin:18px auto 0; padding:clamp(17px,2vw,28px); border:1px solid rgba(255,255,255,.42); border-radius:18px; background:rgba(0,0,0,.16); box-shadow:0 10px 30px rgba(0,0,0,.15); }
+    .kode-ditolak span { font-size:clamp(12px,1.2vw,18px); font-weight:900; letter-spacing:.12em; text-transform:uppercase; opacity:.82; }
+    .kode-ditolak strong { display:block; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:clamp(22px,3vw,44px); letter-spacing:.04em; overflow-wrap:anywhere; }
+    .rincian-layar { font-size:clamp(17px,2vw,28px); }
+    .rincian-layar > div { min-height:clamp(82px,8.5vw,118px); border-radius:18px; }
+    .rincian-layar strong { font-size:clamp(11px,1vw,16px); }
+    .rincian-layar span { font-size:clamp(19px,2.15vw,34px); }
+    #layar.valid .hero-icon { background:rgba(255,255,255,.18); }
+    #layar.sudah .hero-icon { color:#fff4c4; background:rgba(255,247,204,.16); }
+    #layar.palsu .hero-icon, #layar.error .hero-icon { background:rgba(255,255,255,.12); }
+    #layar .status-meta { margin-top:16px; font-size:clamp(12px,1vw,16px); font-weight:800; letter-spacing:.1em; opacity:.82; text-transform:uppercase; }
+    @media(max-width:900px) {
+      #layar { padding:24px; }
+      .hasil-hero { margin-bottom:14px; }
+      .rincian-layar { gap:8px; }
+      .rincian-layar > div { min-height:76px; padding:12px 15px; }
     }
-    const list = r.data || [];
-    if (Array.isArray(list)) {
-      const baru = {}, scannedBaru = {};
-      list.forEach(item => {
-        const k = String(item.kode || '').trim().toUpperCase();
-        if (!k) return;
-        baru[k] = {
-          kode: k,
-          jenis: item.jenis || (k.startsWith('HQ-') ? 'HALAQOH' : 'WALI'),
-          santri: item.santri || '-',
-          ayah: item.ayah || '—',
-          ibu: item.ibu || '—',
-          alamat: item.alamat || '—',
-          kelas: item.kelas || '—',
-          siapaKonsultasi: item.siapaKonsultasi || '-',
-          lokasiKonsultasi: item.lokasiKonsultasi || '-'
-        };
-        if (item.sudah) scannedBaru[k] = item.waktuScan || 'TERCATAT';
-      });
-      DB_MAP = baru;
-      SCANNED = Object.assign(scannedBaru, SCANNED);
-      simpanCache();
+    @media(max-width:600px) {
+      .hasil-hero { gap:12px; }
+      .hero-icon { flex-basis:58px; width:58px; height:58px; border-radius:18px; font-size:32px; }
+      .hero-title { font-size:26px; }
+      .hero-eyebrow { font-size:9px; letter-spacing:.12em; }
+      .hero-subtitle { font-size:12px; }
+      .kotak .rincian { grid-template-columns:1fr; }
+      .kotak .rincian > div { min-height:64px; }
+      .kotak .rincian > div:nth-child(3) { grid-column:auto; }
+      #layar { padding:54px 15px 20px; }
+      #layar .hasil-hero { align-items:flex-start; justify-content:flex-start; text-align:left; }
+      #layar .hero-title { font-size:clamp(23px,6vw,30px); }
+      #layar .rincian-layar { grid-template-columns:1fr; }
+      #layar .rincian-layar > div:nth-child(3) { grid-column:auto; }
+      #layar .rincian-layar > div { min-height:65px; border-radius:13px; }
+      #layar .rincian-layar span { font-size:clamp(17px,4.2vw,22px); }
+      #layar .cta-layar { font-size:24px; padding:14px 9px; }
+      #layar .waktu-chip { font-size:13px; padding:10px 13px; }
     }
-  } catch (e) {}
-}
+    #sambung { margin:10px auto 0; color:#fff; text-shadow:0 1px 5px #000; font-size:13px; opacity:1; }
+    .petunjuk { margin:12px auto 0; max-width:620px; font-size:13px; opacity:.92; color:#fff; text-shadow:0 1px 4px #000; }
+    #btnSuara { position:fixed; top:10px; left:10px; z-index:30; width:44px; height:44px; padding:0; border-radius:50%; background:rgba(0,0,0,.45); border:1px solid rgba(255,255,255,.55); font-size:20px; }
+    #layar { position:fixed; inset:4px; z-index:100; display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; overflow:auto; padding:clamp(22px,4vw,52px); border:1px solid rgba(255,255,255,.7); border-radius:16px; color:#fff; text-shadow:0 2px 5px rgba(0,0,0,.16); }
+    #layar.aktif { display:flex; }
+    #layar.valid { background:linear-gradient(145deg,#079b6a 0%,#087b52 54%,#075c43 100%); }
+    #layar.sudah { background:linear-gradient(145deg,#d4a400 0%,#ae7b00 58%,#825a00 100%); }
+    #layar.palsu,#layar.error { background:linear-gradient(145deg,#c52222 0%,#a71919 58%,#7f1717 100%); }
+    .tutup { position:absolute; top:12px; right:12px; width:42px; height:42px; border-radius:50%; border:1px solid rgba(255,255,255,.85); background:rgba(0,0,0,.12); padding:0; font-size:26px; }
+    #reader { width:min(460px,100%); margin:10px auto 0; border:1px solid rgba(255,255,255,.18); box-shadow:0 10px 26px rgba(0,0,0,.18); }
+    #reader video { max-width:100% !important; object-fit:cover; }
+    #kontrolScan { width:min(980px,100%); margin-left:auto; margin-right:auto; align-items:stretch; }
+    #kontrolScan #manual { min-width:170px; }
+    @media(max-width:600px) { #kontrolScan { flex-wrap:wrap; } #kontrolScan #manual { flex:1 1 100%; order:3; } #kontrolScan #btnCek { flex:0 0 84px; order:4; } }
+    /* Jam dan perkiraan waktu salat; tidak memakai API tambahan */
+    #jamSholat { position:fixed; top:12px; right:14px; z-index:25; width:min(275px,26vw); padding:12px 14px; border:1px solid rgba(255,255,255,.45); border-radius:15px; color:#fff; background:rgba(2,44,34,.76); box-shadow:0 8px 26px rgba(0,0,0,.2); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); text-align:left; text-shadow:0 1px 3px rgba(0,0,0,.4); pointer-events:none; }
+    .js-kicker { font-size:10px; font-weight:800; letter-spacing:.1em; }
+    .js-jam { margin-top:4px; font-size:clamp(24px,2.1vw,34px); font-weight:900; font-variant-numeric:tabular-nums; }
+    .js-tanggal { font-size:11px; margin-top:3px; }
+    .js-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin-top:9px; }
+    .js-waktu { display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 2px; border-radius:7px; background:rgba(255,255,255,.13); }
+    .js-label { font-size:9px; opacity:.86; }
+    .js-time { font-size:12px; font-weight:900; font-variant-numeric:tabular-nums; }
+    .js-catatan { margin-top:7px; font-size:8px; text-align:center; opacity:.8; }
+    body.mode-layar .wrap { max-width:1050px; padding-top:10px; }
+    body.mode-layar .logo { width:145px; max-height:108px; }
+    body.mode-layar h1 { font-size:clamp(32px,3.2vw,46px); }
+    body.mode-layar #stat { font-size:clamp(19px,2vw,28px); }
+    body.mode-layar #reader,body.mode-layar #kontrolScan,body.mode-layar .petunjuk { display:none !important; }
+    @media(max-width:900px) {
+      #jamSholat { width:190px; top:8px; right:8px; padding:8px 10px; border-radius:12px; }
+      .js-kicker { font-size:8px; } .js-jam { font-size:22px; } .js-tanggal { font-size:9px; }
+      .js-grid { gap:3px; margin-top:6px; } .js-waktu { padding:4px 1px; }
+      .js-label { font-size:8px; } .js-time { font-size:10px; } .js-catatan { font-size:7px; }
+    }
+    @media(max-width:600px) {
+      .wrap { padding:58px 12px 20px; }
+      .logo { width:95px; max-height:72px; }
+      h1 { font-size:26px; }
+      #stat { font-size:16px; }
+      #jamSholat { display:none; }
+      .kotak { padding:18px 12px; }
+      .baris { flex-wrap:wrap; }
+      .baris button { flex:1; }
+      .rincian-layar { gap:7px; }
+    }
 
-let flushLock = false;
-async function flushAntrean() {
-  if (flushLock || !ANTREAN.length) return;
-  flushLock = true;
-  try {
-    while (ANTREAN.length) {
-      const item = ANTREAN[0];
-      const res = await fetch(API_KONSULTASI, {
-        method: 'POST',
-        body: JSON.stringify({ aksi: 'cek', kode: item.kode, pin: PIN })
-      });
-      const r = await res.json();
-      if (r && r.status && r.status !== 'PIN_SALAH') {
-        if (r.santri && !DB_MAP[item.kode]) {
-          DB_MAP[item.kode] = {
-            kode: item.kode,
-            jenis: r.jenis || (item.kode.startsWith('HQ-') ? 'HALAQOH' : 'WALI'),
-            santri: r.santri || '-',
-            ayah: r.ayah || r.siapaKonsultasi || '—',
-            ibu: r.ibu || r.lokasiKonsultasi || '—',
-            alamat: r.alamat || r.lokasiKonsultasi || '—',
-            kelas: r.kelas || '—',
-            siapaKonsultasi: r.siapaKonsultasi || '-',
-            lokasiKonsultasi: r.lokasiKonsultasi || '-'
-          };
-          const m = r.status === 'SUDAH' ? 'warn' : (r.status === 'VALID' ? 'ok' : 'bad');
-          if (m === 'ok') sOk(); else if (m === 'warn') sWarn(); else sErr();
-          renderHasil(m, Object.assign({ waktuScan: r.waktu }, DB_MAP[item.kode]));
-          pushKeTV(Object.assign({ status: r.status }, DB_MAP[item.kode]));
-        } else if (r.status === 'PALSU' && !DB_MAP[item.kode]) {
-          sErr();
-          renderHasil('bad', { kode: item.kode, santri: 'KODE: ' + item.kode, ayah: '—', ibu: '—', alamat: '—', kelas: '—' });
-          pushKeTV({ status: 'PALSU', kode: item.kode, santri: 'QR Tidak Terdaftar (' + item.kode + ')', ayah: '-', ibu: '-' });
-        }
-        ANTREAN.shift();
-        simpanCache();
-      } else {
-        break;
+    /* Hasil Halaqoh: pertanyaan panjang ditampilkan utuh dan diberi ruang sendiri. */
+    .rincian > div.item-santri, .rincian-layar > div.item-santri { grid-column:1 / -1; }
+    .rincian > div.item-siapa, .rincian-layar > div.item-siapa { grid-column:auto; }
+    .rincian > div.item-pertanyaan, .rincian-layar > div.item-pertanyaan { grid-column:1 / -1; }
+    .rincian > div.item-waktu, .rincian-layar > div.item-waktu { grid-column:1 / -1; }
+    .rincian .item-pertanyaan span, .rincian-layar .item-pertanyaan span {
+      white-space:pre-wrap; line-height:1.32; overflow-wrap:anywhere;
+      font-size:clamp(15px,1.55vw,23px);
+    }
+    .rincian .item-siapa span, .rincian-layar .item-siapa span {
+      font-size:clamp(17px,1.9vw,28px);
+    }
+
+    /* Mode layar: padatkan hasil Halaqoh agar muat satu frame tanpa scroll vertikal. */
+    #layar.compact-halaqoh {
+      justify-content: center;
+      overflow: hidden;
+      padding: clamp(10px, 1.25vw, 20px);
+    }
+    #layar.compact-halaqoh .hasil-hero {
+      width: min(1060px, 100%);
+      gap: 14px;
+      margin: 0 auto 8px;
+    }
+    #layar.compact-halaqoh .hero-icon {
+      flex: 0 0 clamp(52px, 5vw, 74px);
+      width: clamp(52px, 5vw, 74px);
+      height: clamp(52px, 5vw, 74px);
+      border-radius: 18px;
+      font-size: clamp(32px, 3.3vw, 48px);
+    }
+    #layar.compact-halaqoh .hero-eyebrow {
+      margin-bottom: 3px;
+      font-size: clamp(9px, .8vw, 12px);
+    }
+    #layar.compact-halaqoh .hero-title {
+      font-size: clamp(27px, 2.65vw, 43px);
+      line-height: 1;
+    }
+    #layar.compact-halaqoh .hero-subtitle {
+      margin-top: 4px;
+      font-size: clamp(12px, 1.15vw, 17px);
+    }
+    #layar.compact-halaqoh .rincian-layar {
+      width: min(1180px, 100%);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 8px auto 0;
+      line-height: 1.15;
+    }
+    #layar.compact-halaqoh .rincian-layar > div {
+      min-height: 0;
+      padding: 10px 13px;
+      gap: 4px;
+      border-radius: 13px;
+      border-left-width: 3px;
+    }
+    #layar.compact-halaqoh .rincian-layar strong {
+      font-size: clamp(9px, .78vw, 12px);
+      letter-spacing: .08em;
+    }
+    #layar.compact-halaqoh .rincian-layar span {
+      font-size: clamp(15px, 1.35vw, 21px);
+      line-height: 1.16;
+    }
+    #layar.compact-halaqoh .rincian-layar > div.item-santri,
+    #layar.compact-halaqoh .rincian-layar > div.item-pertanyaan,
+    #layar.compact-halaqoh .rincian-layar > div.item-waktu {
+      grid-column: 1 / -1;
+    }
+    #layar.compact-halaqoh .rincian-layar > div.item-siapa,
+    #layar.compact-halaqoh .rincian-layar > div.item-kelas,
+    #layar.compact-halaqoh .rincian-layar > div.item-lokasi {
+      grid-column: auto;
+    }
+    #layar.compact-halaqoh .rincian-layar .item-pertanyaan span {
+      font-size: clamp(13px, 1.12vw, 17px);
+      line-height: 1.2;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    #layar.compact-halaqoh .rincian-layar .item-waktu span {
+      font-size: clamp(15px, 1.35vw, 21px);
+    }
+    #layar.compact-halaqoh .cta-layar {
+      width: min(700px, 100%);
+      margin: 10px auto 0;
+      padding: 11px 18px;
+      border-radius: 13px;
+      gap: 8px;
+      font-size: clamp(21px, 2.35vw, 36px);
+    }
+    @media (max-height: 760px) and (min-width: 601px) {
+      #layar.compact-halaqoh { padding: 7px 16px; }
+      #layar.compact-halaqoh .hasil-hero { margin-bottom: 5px; }
+      #layar.compact-halaqoh .rincian-layar { gap: 6px; margin-top: 5px; }
+      #layar.compact-halaqoh .rincian-layar > div { padding: 7px 10px; }
+      #layar.compact-halaqoh .cta-layar { margin-top: 6px; padding: 8px 14px; }
+    }
+    @media (max-width: 600px) {
+      #layar.compact-halaqoh { overflow: auto; justify-content: flex-start; }
+      #layar.compact-halaqoh .rincian-layar { grid-template-columns: 1fr; }
+      #layar.compact-halaqoh .rincian-layar > div.item-santri,
+      #layar.compact-halaqoh .rincian-layar > div.item-pertanyaan,
+      #layar.compact-halaqoh .rincian-layar > div.item-waktu,
+      #layar.compact-halaqoh .rincian-layar > div.item-siapa,
+      #layar.compact-halaqoh .rincian-layar > div.item-kelas,
+      #layar.compact-halaqoh .rincian-layar > div.item-lokasi { grid-column: auto; }
+    }
+
+    /* Fine tune: besarkan kembali tampilan Halaqoh desktop setelah versi compact awal terlalu kecil. */
+    @media (min-width: 601px) {
+      #layar.compact-halaqoh {
+        padding: clamp(18px, 2.2vw, 34px);
+        justify-content: center;
+        overflow: hidden;
+      }
+      #layar.compact-halaqoh .hasil-hero {
+        width: min(1280px, calc(100vw - 110px));
+        gap: clamp(16px, 1.5vw, 24px);
+        margin: 0 auto 11px;
+      }
+      #layar.compact-halaqoh .hero-icon {
+        flex-basis: clamp(62px, 5.4vw, 88px);
+        width: clamp(62px, 5.4vw, 88px);
+        height: clamp(62px, 5.4vw, 88px);
+        border-radius: 22px;
+        font-size: clamp(39px, 3.7vw, 58px);
+      }
+      #layar.compact-halaqoh .hero-eyebrow {
+        margin-bottom: 5px;
+        font-size: clamp(11px, .95vw, 15px);
+        letter-spacing: .13em;
+      }
+      #layar.compact-halaqoh .hero-title {
+        font-size: clamp(36px, 3.45vw, 56px);
+        line-height: 1.03;
+      }
+      #layar.compact-halaqoh .hero-subtitle {
+        margin-top: 6px;
+        font-size: clamp(15px, 1.32vw, 21px);
+      }
+      #layar.compact-halaqoh .lencana {
+        margin: 0 auto 3px;
+        padding: 8px 20px;
+        font-size: clamp(14px, 1.15vw, 19px);
+      }
+      #layar.compact-halaqoh .rincian-layar {
+        width: min(1280px, calc(100vw - 110px));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: clamp(8px, .65vw, 12px);
+        margin: 11px auto 0;
+      }
+      #layar.compact-halaqoh .rincian-layar > div {
+        min-height: clamp(68px, 6.6vw, 88px);
+        padding: clamp(11px, 1vw, 16px) clamp(13px, 1.05vw, 18px);
+        gap: 5px;
+        border-radius: 15px;
+        border-left-width: 4px;
+      }
+      #layar.compact-halaqoh .rincian-layar strong {
+        font-size: clamp(11px, .88vw, 14px);
+        letter-spacing: .095em;
+      }
+      #layar.compact-halaqoh .rincian-layar span {
+        font-size: clamp(18px, 1.55vw, 25px);
+        line-height: 1.19;
+      }
+      #layar.compact-halaqoh .rincian-layar > div.item-santri,
+      #layar.compact-halaqoh .rincian-layar > div.item-pertanyaan,
+      #layar.compact-halaqoh .rincian-layar > div.item-waktu {
+        grid-column: 1 / -1;
+      }
+      #layar.compact-halaqoh .rincian-layar > div.item-siapa,
+      #layar.compact-halaqoh .rincian-layar > div.item-kelas,
+      #layar.compact-halaqoh .rincian-layar > div.item-lokasi {
+        grid-column: auto;
+      }
+      #layar.compact-halaqoh .rincian-layar .item-pertanyaan span {
+        font-size: clamp(16px, 1.27vw, 21px);
+        line-height: 1.25;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      #layar.compact-halaqoh .rincian-layar .item-waktu span {
+        font-size: clamp(18px, 1.55vw, 25px);
+      }
+      #layar.compact-halaqoh .cta-layar {
+        width: min(850px, 92%);
+        margin: 13px auto 0;
+        padding: clamp(12px, 1.05vw, 17px) 22px;
+        border-radius: 15px;
+        gap: 10px;
+        font-size: clamp(29px, 2.85vw, 46px);
+      }
+      #layar.compact-halaqoh .waktu-chip {
+        margin-top: 13px;
+        padding: 12px 20px;
+        font-size: clamp(15px, 1.3vw, 21px);
       }
     }
-  } catch (e) {} finally {
-    flushLock = false;
-  }
-}
-
-// ===== RENDER KARTU UTAMA & PROSES SCAN INSTAN (0 MS) =====
-function renderHasil(mode, d) {
-  const c = $('#card');
-  const isHalaqoh = d.jenis === 'HALAQOH' || String(d.kode || '').startsWith('HQ-');
-  $('#cKicker').textContent = isHalaqoh ? 'CHECKIN HALAQOH SANTRI' : 'CHECKIN KONSULTASI SANTRI';
-  $('#lAyah').textContent = isHalaqoh ? 'PESERTA KONSULTASI' : 'BPK';
-  $('#lIbu').textContent = isHalaqoh ? 'LOKASI HALAQOH' : 'IBU';
-  $('#lAlamat').textContent = isHalaqoh ? 'JADWAL' : 'ALAMAT';
-
-  c.className = 'card ' + (mode === 'ok' ? '' : mode);
-  if (mode === 'ok') {
-    $('#cIco').textContent = '✓';
-    $('#cTitle').textContent = 'BOLEH MASUK';
-    $('#cSub').textContent = 'Identitas wali dan santri berhasil diverifikasi.';
-    $('#cCta').textContent = '✔ SILAHKAN MASUK';
-  } else if (mode === 'warn') {
-    $('#cIco').textContent = '↻';
-    $('#cTitle').textContent = 'SUDAH CHECK-IN';
-    $('#cSub').textContent = 'Kartu ini sudah tercatat masuk sebelumnya (' + (d.waktuScan || '') + ').';
-    $('#cCta').textContent = '⚠ SUDAH TERCATAT MASUK';
-  } else {
-    $('#cIco').textContent = '✕';
-    $('#cTitle').textContent = 'TIDAK TERDAFTAR';
-    $('#cSub').textContent = 'Kode QR / Barcode tidak ditemukan di data konsultasi.';
-    $('#cCta').textContent = '✖ HUBUNGI PANITIA';
-  }
-  $('#fAyah').textContent = d.ayah || '—';
-  $('#fIbu').textContent = d.ibu || '—';
-  $('#fSantri').textContent = d.santri || '—';
-  $('#fAlamat').textContent = d.alamat || '—';
-  $('#fKelas').textContent = d.kelas || '—';
-}
-
-function prosesScan(raw) {
-  const kode = String(raw || '').trim().toUpperCase();
-  if (!kode) return;
-  const now = Date.now();
-  if (kode === lastKode && now - lastTs < 2000) return;
-  lastKode = kode; lastTs = now;
-
-  const wkt = jamWib();
-  const data = DB_MAP[kode];
-
-  if (data) {
-    if (SCANNED[kode]) {
-      sWarn();
-      const info = Object.assign({ waktuScan: SCANNED[kode] }, data);
-      renderHasil('warn', info);
-      pushKeTV(Object.assign({ status: 'SUDAH' }, data));
-    } else {
-      sOk();
-      SCANNED[kode] = wkt;
-      simpanCache();
-      renderHasil('ok', data);
-      pushKeTV(Object.assign({ status: 'VALID' }, data));
-      ANTREAN.push({ kode: kode, waktu: wkt });
-      simpanCache();
-      flushAntrean();
+    @media (min-width: 601px) and (max-height: 760px) {
+      #layar.compact-halaqoh { padding: 12px 22px; }
+      #layar.compact-halaqoh .hasil-hero { margin-bottom: 7px; }
+      #layar.compact-halaqoh .rincian-layar { margin-top: 7px; gap: 7px; }
+      #layar.compact-halaqoh .rincian-layar > div { min-height: 60px; padding: 8px 12px; }
+      #layar.compact-halaqoh .cta-layar { margin-top: 8px; padding: 9px 18px; }
+      #layar.compact-halaqoh .waktu-chip { margin-top: 8px; padding: 9px 16px; }
     }
-  } else if (Object.keys(DB_MAP).length > 0) {
-    sErr();
-    renderHasil('bad', { kode: kode, santri: 'KODE: ' + kode, ayah: '—', ibu: '—', alamat: '—', kelas: '—' });
-    pushKeTV({ status: 'PALSU', kode: kode, santri: 'QR Tidak Terdaftar (' + kode + ')', ayah: '-', ibu: '-' });
-  } else {
-    $('#cTitle').textContent = 'MEMVERIFIKASI…';
-    $('#cSub').textContent = 'Kode: ' + kode;
-    ANTREAN.push({ kode: kode, waktu: wkt });
-    simpanCache();
-    flushAntrean();
-  }
-}
 
-// ===== KAMERA & BARCODE SCANNER =====
-async function mulaiKamera() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-    const v = $('#camVid');
-    v.srcObject = stream;
-    $('#camPh').style.display = 'none';
-    $('#camSt').textContent = '● Kamera & Scanner aktif';
-    if ('BarcodeDetector' in window) {
-      const det = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13'] });
-      setInterval(async () => {
-        if (v.readyState === v.HAVE_ENOUGH_DATA) {
-          try {
-            const codes = await det.detect(v);
-            if (codes.length && codes[0].rawValue) prosesScan(codes[0].rawValue);
-          } catch (e) {}
+    /* Halaqoh: tanpa kartu pertanyaan pada layar hasil; perbesar informasi utama dan CTA. */
+    @media (min-width: 601px) {
+      #layar.compact-halaqoh .hasil-hero {
+        margin-bottom: clamp(14px, 1.5vh, 22px);
+        gap: clamp(18px, 1.8vw, 30px);
+      }
+      #layar.compact-halaqoh .hero-icon {
+        flex-basis: clamp(78px, 6.5vw, 112px);
+        width: clamp(78px, 6.5vw, 112px);
+        height: clamp(78px, 6.5vw, 112px);
+        border-radius: 25px;
+        font-size: clamp(48px, 4.7vw, 72px);
+      }
+      #layar.compact-halaqoh .hero-eyebrow {
+        font-size: clamp(13px, 1.05vw, 17px);
+        margin-bottom: 7px;
+      }
+      #layar.compact-halaqoh .hero-title {
+        font-size: clamp(43px, 4.25vw, 70px);
+      }
+      #layar.compact-halaqoh .hero-subtitle {
+        font-size: clamp(17px, 1.55vw, 25px);
+        margin-top: 8px;
+      }
+      #layar.compact-halaqoh .rincian-layar {
+        width: min(1420px, calc(100vw - 100px));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: clamp(11px, .9vw, 16px);
+        margin-top: clamp(14px, 1.5vh, 22px);
+      }
+      #layar.compact-halaqoh .rincian-layar > div {
+        min-height: clamp(100px, 10vh, 132px);
+        padding: clamp(17px, 1.35vw, 23px) clamp(18px, 1.4vw, 25px);
+        gap: 9px;
+        border-radius: 18px;
+        border-left-width: 5px;
+      }
+      #layar.compact-halaqoh .rincian-layar > div.item-santri {
+        grid-column: 1 / -1;
+      }
+      #layar.compact-halaqoh .rincian-layar > div.item-kelas,
+      #layar.compact-halaqoh .rincian-layar > div.item-siapa,
+      #layar.compact-halaqoh .rincian-layar > div.item-lokasi {
+        grid-column: auto;
+      }
+      #layar.compact-halaqoh .rincian-layar strong {
+        font-size: clamp(13px, 1.05vw, 17px);
+        letter-spacing: .11em;
+      }
+      #layar.compact-halaqoh .rincian-layar span {
+        font-size: clamp(21px, 1.9vw, 31px);
+        line-height: 1.22;
+      }
+      #layar.compact-halaqoh .rincian-layar > div.item-santri span {
+        font-size: clamp(27px, 2.5vw, 40px);
+      }
+      #layar.compact-halaqoh .rincian-layar > div.item-waktu {
+        grid-column: 1 / -1;
+        min-height: clamp(85px, 8.5vh, 112px);
+      }
+      #layar.compact-halaqoh .rincian-layar > div.item-waktu span {
+        font-size: clamp(24px, 2.1vw, 34px);
+      }
+      #layar.compact-halaqoh .cta-layar {
+        width: min(1050px, 94%);
+        margin-top: clamp(16px, 1.7vh, 25px);
+        padding: clamp(17px, 1.55vw, 25px) 26px;
+        border-radius: 19px;
+        font-size: clamp(36px, 3.45vw, 56px);
+        gap: 13px;
+      }
+      #layar.compact-halaqoh .waktu-chip {
+        margin-top: 16px;
+        padding: 14px 24px;
+        font-size: clamp(17px, 1.5vw, 24px);
+      }
+    }
+    @media (min-width: 601px) and (max-height: 760px) {
+      #layar.compact-halaqoh .hasil-hero { margin-bottom: 8px; }
+      #layar.compact-halaqoh .rincian-layar { margin-top: 8px; gap: 8px; }
+      #layar.compact-halaqoh .rincian-layar > div { min-height: 76px; padding: 11px 15px; gap: 6px; }
+      #layar.compact-halaqoh .rincian-layar > div.item-waktu { min-height: 68px; }
+      #layar.compact-halaqoh .cta-layar { margin-top: 9px; padding: 11px 20px; }
+      #layar.compact-halaqoh .waktu-chip { margin-top: 9px; padding: 10px 17px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+  <div id="videoLatar" aria-hidden="true" hidden><video id="videoBG" muted autoplay loop playsinline preload="metadata"></video><div class="gelap"></div></div>
+  <div class="wrap">
+    <img class="logo" src="data:image/png;base64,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" alt="Logo Masjid As-Shidqu" decoding="async">
+    <h1 id="judul">Checkin Konsultasi Santri</h1>
+    <div id="stat">Sistem konsultasi santri</div>
+    <section id="login">
+      <p>Masukkan PIN petugas</p>
+      <div class="baris"><input id="pin" type="password" inputmode="numeric" placeholder="PIN petugas" autocomplete="current-password"><button id="btnMasuk" type="button">Masuk</button></div>
+      <div class="petunjuk" id="pesanLogin">Gunakan PIN petugas konsultasi.</div>
+    </section>
+    <section id="app" hidden>
+      <div id="reader"></div>
+      <div id="reader-file-hidden" style="display:none"></div>
+      <div id="hasil" class="kotak"><div class="judul">Menunggu QR santri…</div><div>Arahkan kamera ke QR konsultasi.</div></div>
+      <div id="sambung"></div>
+      <div class="baris" id="kontrolScan"><button id="btnFoto" type="button">📷 Scan dengan kamera</button><input id="fileQR" type="file" accept="image/*" capture="environment" hidden><input id="manual" placeholder="Atau masukkan kode QR"><button id="btnCek" type="button">Cek</button></div>
+      <div class="petunjuk">Scan pertama mencatat waktu. Scan ulang menampilkan status kuning dan tidak mengubah waktu pertama.</div>
+    </section>
+  </div>
+  <button id="btnSuara" type="button" aria-label="Aktifkan atau matikan suara">🔊</button>
+  <div id="layar" aria-live="assertive" aria-atomic="true"></div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwtyJETQdfBVQNaaQO0GV6L2IMXVXhyeL0QNMahOo1fBhAQXzCygHQMKHl60Y0tKi4/exec';
+    const FIREBASE_CFG = {
+      apiKey: 'AIzaSyD_r7jhz6vlGp8bv-zi6pS3rzDkqm1sXBY',
+      authDomain: 'qr-code-5c645.firebaseapp.com',
+      databaseURL: 'https://qr-code-5c645-default-rtdb.asia-southeast1.firebasedatabase.app',
+      projectId: 'qr-code-5c645'
+    };
+    const VIDEO_LATAR = 'latar-kepulangan.mp4';
+    const MODE_PARAM = new URLSearchParams(location.search).get('mode');
+    const MODE = MODE_PARAM === 'hp' || MODE_PARAM === 'layar' ? MODE_PARAM : '';
+    const WAKTU_TUTUP_LAYAR = 6000;
+    document.title = 'Checkin Konsultasi Santri';
+    if (MODE === 'layar') {
+      document.body.classList.add('mode-layar');
+      const bg = document.getElementById('videoLatar');
+      const vid = document.getElementById('videoBG');
+      bg.hidden = false;
+      vid.src = new URL(VIDEO_LATAR, location.href).href;
+      vid.play().catch(function() {});
+      pasangJamSholat();
+    }
+
+    // ===== FIREBASE REALTIME + CACHE LOKAL 0 MS =====
+    let FB_DB = null, FB_ON = false;
+    try {
+      if (typeof firebase !== 'undefined') {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CFG);
+        FB_DB = firebase.database();
+        FB_DB.ref('.info/connected').on('value', function(s) { FB_ON = !!s.val(); });
+      }
+    } catch (e) {}
+
+    let CACHE_MAP = {};
+    let CACHE_SCANNED = {};
+    let ANTREAN_SYNC = [];
+    let STAT_LOKAL = { total: 0, dipakai: 0 };
+    try { CACHE_MAP = JSON.parse(localStorage.getItem('ks_cache_map') || '{}'); } catch (e) {}
+    try { CACHE_SCANNED = JSON.parse(localStorage.getItem('ks_cache_scanned') || '{}'); } catch (e) {}
+    try { ANTREAN_SYNC = JSON.parse(localStorage.getItem('ks_antrean') || '[]'); } catch (e) {}
+
+    function simpanCacheLokal() {
+      try {
+        localStorage.setItem('ks_cache_map', JSON.stringify(CACHE_MAP));
+        localStorage.setItem('ks_cache_scanned', JSON.stringify(CACHE_SCANNED));
+        localStorage.setItem('ks_antrean', JSON.stringify(ANTREAN_SYNC));
+      } catch (e) {}
+    }
+
+    function pushFirebaseKonsultasi(r) {
+      if (!FB_DB) return;
+      const jam = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+      FB_DB.ref('konsultasi/terakhir').set(Object.assign({}, r, {
+        id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 7),
+        waktu: r.waktu || jam,
+        ts: firebase.database.ServerValue.TIMESTAMP
+      })).catch(function() {});
+    }
+
+    function api(aksi, data) {
+      if (!API_URL || API_URL.indexOf('TEMPEL_URL_') === 0) return Promise.reject(new Error('URL Apps Script belum diisi di konstanta API_URL pada konsultasi.html.'));
+      return fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ aksi: aksi }, data || {})) })
+        .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    }
+    function esc(v) {
+      return String(v == null || v === '' ? '—' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+    function updateStat(r) {
+      if (r && typeof r.total === 'number') {
+        STAT_LOKAL = { total: r.total, dipakai: r.dipakai || 0 };
+        document.getElementById('stat').textContent = 'Terdaftar: ' + r.total + ' · Sudah dipakai: ' + (r.dipakai || 0);
+      }
+    }
+    function kelasStatus(r) {
+      if (r.status === 'VALID') return 'valid';
+      if (r.status === 'SUDAH') return 'sudah';
+      if (r.status === 'PALSU' || r.status === 'PIN_SALAH') return 'palsu';
+      return 'error';
+    }
+    function rincianHTML(r, besar) {
+      const c = besar ? 'rincian-layar' : 'rincian';
+      function item(label, value, extra) {
+        return '<div' + (extra ? ' class="' + extra + '"' : '') + '><strong>' + label + '</strong><span>' + esc(value) + '</span></div>';
+      }
+      if (r.jenis === 'HALAQOH') {
+        return '<div class="' + c + '">' +
+          item('Nama Santri', r.santri, 'item-santri') +
+          item('Kelas Berapa', r.kelas, 'item-kelas') +
+          item('Siapa yang akan Konsultasi', r.siapaKonsultasi, 'item-siapa') +
+          item('Lokasi Konsultasi', r.lokasiKonsultasi, 'item-lokasi') +
+          item('Jadwal Konsultasi', r.waktuKonsultasi || '08:00 - 09:00 WIB', 'item-waktu') +
+          '</div>';
+      }
+      return '<div class="' + c + '">' +
+        item('Bpk', r.ayah, 'item-ayah') +
+        item('Ibu', r.ibu, 'item-ibu') +
+        item('Wali santri dari', r.santri, 'item-santri') +
+        item('Alamat', r.alamat, 'item-alamat') +
+        item('Kelas', r.kelas, 'item-kelas') +
+        '</div>';
+    }
+    function headerHasil(icon, title, subtitle, r) {
+      const eyebrow = r && r.jenis === 'HALAQOH' ? 'CHECK-IN HALAQOH' : 'CHECKIN KONSULTASI SANTRI';
+      return '<div class="hasil-hero"><div class="hero-icon" aria-hidden="true">' + icon + '</div><div class="hero-copy">' +
+        '<div class="hero-eyebrow">' + eyebrow + '</div><div class="hero-title">' + title + '</div>' +
+        '<div class="hero-subtitle">' + subtitle + '</div></div></div>';
+    }
+    function kontenHasil(r, besar) {
+      const isHalaqoh = r.jenis === 'HALAQOH';
+      if (r.status === 'VALID') {
+        return headerHasil('✓', 'BOLEH MASUK',
+          isHalaqoh ? 'Data pengajuan Halaqoh berhasil diverifikasi.' : 'Identitas wali dan santri berhasil diverifikasi.', r) +
+          rincianHTML(r, besar) + '<div class="' + (besar ? 'cta-layar' : 'cta') + '">SILAHKAN MASUK</div>';
+      }
+      if (r.status === 'SUDAH') {
+        return headerHasil('↻', 'QR SUDAH DIGUNAKAN',
+          isHalaqoh ? 'Check-in Halaqoh ini sudah tercatat sebelumnya.' : 'Status kunjungan ini sudah tercatat sebelumnya.', r) +
+          '<div class="lencana">SUDAH DISCAN / DIPAKAI</div>' + rincianHTML(r, besar) +
+          '<div class="waktu-chip">Check-in pertama: ' + esc(r.waktu || '—') + '</div>';
+      }
+      if (r.status === 'PALSU') {
+        return headerHasil('!', 'QR TIDAK TERDAFTAR', 'Kode tidak ditemukan pada daftar Kunjungan atau Halaqoh.', r) +
+          (r.kode ? '<div class="kode-ditolak"><span>Kode QR yang terbaca</span><strong>' + esc(r.kode) + '</strong></div>' : '') +
+          '<div class="sub-layar status-meta">MOHON PERIKSA QR SANTRI · JANGAN LEWATKAN VERIFIKASI</div>';
+      }
+      return headerHasil('×', 'TERJADI GANGGUAN', esc(r.pesan || 'Periksa koneksi dan coba lagi.'), r);
+    }
+    function tampilHP(r) {
+      const el = document.getElementById('hasil');
+      el.className = 'kotak ' + kelasStatus(r);
+      el.innerHTML = kontenHasil(r, false);
+      updateStat(r);
+      bunyi(r.status);
+      if (navigator.vibrate) navigator.vibrate(r.status === 'VALID' ? 140 : [180,80,180]);
+      if (MODE === 'hp') {
+        clearTimeout(timerHasilHP);
+        timerHasilHP = setTimeout(function() { idleHP(); }, r.status === 'VALID' ? 3500 : 4000);
+      }
+    }
+    function tampilLayar(r) {
+      const el = document.getElementById('layar');
+      el.className = 'aktif ' + kelasStatus(r) + (r.jenis === 'HALAQOH' ? ' compact-halaqoh' : '');
+      el.innerHTML = '<button type="button" class="tutup" aria-label="Tutup hasil">×</button>' + kontenHasil(r, true);
+      el.querySelector('.tutup').addEventListener('click', tutupLayar);
+      updateStat(r);
+      bunyi(r.status);
+      clearTimeout(timerLayar);
+      timerLayar = setTimeout(tutupLayar, WAKTU_TUTUP_LAYAR);
+    }
+    function tutupLayar() {
+      clearTimeout(timerLayar);
+      const el = document.getElementById('layar');
+      el.className = '';
+      el.innerHTML = '';
+    }
+    function idleHP() {
+      const el = document.getElementById('hasil');
+      el.className = 'kotak';
+      el.innerHTML = '<div class="judul">Menunggu QR santri…</div><div>Arahkan kamera ke QR konsultasi.</div>';
+    }
+    function showErrorPesan(text) { document.getElementById('pesanLogin').textContent = text; }
+
+    let pin = '';
+    let scanner = null;
+    let scannerFile = null;
+    let sibuk = false;
+    let kodeTerakhir = '';
+    let waktuTerakhir = 0;
+    let timerHasilHP = null;
+    let timerLayar = null;
+    let idTampil = null;
+    let audioCtx = null;
+    let suaraNyala = true;
+
+    function muatCacheDariServer() {
+      api('list', { pin: pin }).then(function(r) {
+        if (!r || !Array.isArray(r.data)) return;
+        const baru = {}, scanBaru = {};
+        r.data.forEach(function(item) {
+          const k = String(item.kode || '').trim().toUpperCase();
+          if (!k) return;
+          baru[k] = item;
+          if (item.sudah) scanBaru[k] = item.waktuScan || 'TERCATAT';
+        });
+        CACHE_MAP = baru;
+        CACHE_SCANNED = Object.assign(scanBaru, CACHE_SCANNED);
+        simpanCacheLokal();
+        updateStat(r);
+        if (MODE !== 'layar') {
+          document.getElementById('sambung').textContent = '● Siap memindai · ' + Object.keys(CACHE_MAP).length + ' data tercache (0 ms)' + (FB_ON ? ' · ⚡ Firebase aktif' : '');
         }
-      }, 250);
+      }).catch(function() {});
     }
-  } catch (e) {}
-}
 
-const sc = $('#sc');
-sc.onkeydown = e => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    const v = sc.value.trim();
-    sc.value = '';
-    if (v) prosesScan(v);
-  }
-};
-setInterval(() => {
-  if ($('#lg').style.display !== 'flex' && document.activeElement !== $('#pinInp')) sc.focus();
-}, 400);
+    let syncSedangJalan = false;
+    function kirimAntreanKeSheets() {
+      if (syncSedangJalan || !ANTREAN_SYNC.length || !pin) return;
+      syncSedangJalan = true;
+      (function next() {
+        if (!ANTREAN_SYNC.length) { syncSedangJalan = false; return; }
+        const item = ANTREAN_SYNC[0];
+        api('cek', { kode: item.kode, pin: pin }).then(function(r) {
+          if (r && r.status && r.status !== 'PIN_SALAH') {
+            if (r.santri && !CACHE_MAP[item.kode]) {
+              CACHE_MAP[item.kode] = r;
+              simpanCacheLokal();
+            }
+            updateStat(r);
+            ANTREAN_SYNC.shift();
+            simpanCacheLokal();
+            next();
+          } else {
+            syncSedangJalan = false;
+          }
+        }).catch(function() { syncSedangJalan = false; });
+      })();
+    }
 
-$('#btnManual').onclick = () => {
-  const k = prompt('Masukkan kode kartu (contoh: KS-XXXX atau HQ-XXXX):');
-  if (k) prosesScan(k);
-};
-$('#btnSync').onclick = () => { muatDaftarDariServer(); flushAntrean(); };
-$('#btnPin').onclick = () => { $('#pinInp').value = PIN; $('#lg').style.display = 'flex'; $('#pinInp').focus(); };
-$('#pinGo').onclick = () => {
-  PIN = $('#pinInp').value.trim() || '1234';
-  localStorage.setItem('pinKonsultasi', PIN);
-  $('#lg').style.display = 'none';
-  muatDaftarDariServer();
-  flushAntrean();
-};
+    function masuk() {
+      pin = document.getElementById('pin').value.trim();
+      if (!pin) { showErrorPesan('Masukkan PIN petugas terlebih dahulu.'); return; }
+      document.getElementById('btnMasuk').disabled = true;
+      showErrorPesan('Memeriksa PIN…');
+      api('ping', { pin: pin }).then(function(r) {
+        if (r.status === 'PIN_SALAH') { showErrorPesan('PIN salah. Periksa kembali.'); return; }
+        if (r.status === 'ERROR') { showErrorPesan(r.pesan || 'Tidak dapat memuat sistem.'); return; }
+        document.getElementById('login').hidden = true;
+        document.getElementById('app').hidden = false;
+        updateStat(r);
+        idTampil = String(r.terakhirId || '');
+        document.getElementById('sambung').textContent = MODE === 'layar' ? '● Menyambungkan layar…' : '● Siap memindai';
+        if (MODE === 'layar') {
+          mulaiPantau();
+        } else {
+          mulaiScan();
+          muatCacheDariServer();
+          kirimAntreanKeSheets();
+          setInterval(kirimAntreanKeSheets, 8000);
+        }
+      }).catch(function(e) { showErrorPesan('Gagal terhubung: ' + e.message); })
+        .finally(function() { document.getElementById('btnMasuk').disabled = false; });
+    }
+    document.getElementById('btnMasuk').addEventListener('click', masuk);
+    document.getElementById('pin').addEventListener('keydown', function(e) { if (e.key === 'Enter') masuk(); });
+    document.getElementById('btnCek').addEventListener('click', function() {
+      const input = document.getElementById('manual');
+      const v = input.value.trim(); input.value = '';
+      if (v) proses(v);
+    });
+    document.getElementById('manual').addEventListener('keydown', function(e) { if (e.key === 'Enter') document.getElementById('btnCek').click(); });
+    document.getElementById('btnFoto').addEventListener('click', function() { document.getElementById('fileQR').click(); });
+    document.getElementById('fileQR').addEventListener('change', bacaFoto);
 
-simpanCache();
-mulaiKamera();
-muatDaftarDariServer();
-setInterval(flushAntrean, 10000);
-</script></body></html>
+    function konfigurasiQR() {
+      return typeof Html5QrcodeSupportedFormats !== 'undefined'
+        ? { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE], verbose: false }
+        : { verbose: false };
+    }
+    function mulaiScan() {
+      if (typeof Html5Qrcode === 'undefined') {
+        document.getElementById('sambung').textContent = 'Pemindai belum termuat. Periksa koneksi internet atau masukkan kode secara manual.';
+        return;
+      }
+      scanner = new Html5Qrcode('reader', konfigurasiQR());
+      const cfg = { fps: 10, qrbox: { width: 240, height: 240 } };
+      const sukses = function(text) { proses(text); };
+      const gagal = function() {
+        document.getElementById('sambung').textContent = 'Kamera tidak bisa dibuka. Pakai tombol scan foto atau input kode.';
+      };
+      Html5Qrcode.getCameras().then(function(cameras) {
+        if (!cameras || !cameras.length) return scanner.start({ facingMode: 'environment' }, cfg, sukses, function() {});
+        const virtual = /eos webcam utility|obs virtual|virtual camera|snap camera/i;
+        const fisik = cameras.filter(function(c) { return !virtual.test(c.label || ''); });
+        const pilihan = fisik.length ? fisik : cameras;
+        const belakang = pilihan.find(function(c) { return /back|rear|environment|belakang/i.test(c.label || ''); });
+        const kamera = belakang || pilihan[0];
+        return scanner.start(kamera.id, cfg, sukses, function() {});
+      }).then(function() {
+        const status = document.getElementById('sambung');
+        status.textContent = '● Kamera aktif' + (Object.keys(CACHE_MAP).length ? ' · ' + Object.keys(CACHE_MAP).length + ' data siap' : '');
+      }).catch(gagal);
+    }
+    function bacaFoto(ev) {
+      const file = ev.target.files && ev.target.files[0]; ev.target.value = '';
+      if (!file || sibuk) return;
+      if (typeof Html5Qrcode === 'undefined') return;
+      if (!scannerFile) scannerFile = new Html5Qrcode('reader-file-hidden', konfigurasiQR());
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function() {
+        const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas'); canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height); URL.revokeObjectURL(url);
+        canvas.toBlob(function(blob) {
+          if (!blob) { tampilHP({status:'ERROR',pesan:'Foto QR tidak dapat diproses.'}); return; }
+          const f = new File([blob], 'qr.jpg', {type:'image/jpeg'});
+          scannerFile.scanFile(
