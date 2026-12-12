@@ -16,7 +16,7 @@
 .cam-reticle::after{bottom:0;right:0;border-width:0 3px 3px 0}
 .cam-ph{text-align:center;font-size:12px;letter-spacing:.08em;color:#cbd5e1;font-weight:800}
 
-.card{width:min(760px,95vw);border-radius:22px;padding:24px 28px;background:linear-gradient(160deg,#128353,#0b6b43);border:2px solid #34d39966;box-shadow:0 24px 70px #000a;transition:all .2s ease}
+.card{width:min(760px,95vw);border-radius:22px;padding:24px 28px;background:linear-gradient(160deg,#128353,#0b6b43);border:2px solid #34d39966;box-shadow:0 24px 70px #000a;transition:all .15s ease}
 .card.warn{background:linear-gradient(160deg,#b45309,#78350f);border-color:#fbbf2488}
 .card.bad{background:linear-gradient(160deg,#b91c1c,#7f1d1d);border-color:#f8717188}
 .card.idle{background:linear-gradient(160deg,#0f3d2e,#08281e);border-color:#fff2}
@@ -34,8 +34,8 @@
 .fld.full{margin-bottom:12px}
 
 .cta{width:100%;padding:15px;border-radius:14px;background:#ffffff24;border:1.5px solid #ffffff4d;text-align:center;font-size:clamp(20px,2.6vw,28px);font-weight:900;letter-spacing:.05em}
-.foot{font-size:12px;opacity:.8;display:flex;gap:12px;align-items:center}
-.foot button{background:#fff2;color:#fff;border:1px solid #fff4;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer}
+.foot{font-size:12px;opacity:.88;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+.foot button{background:#fff2;color:#fff;border:1px solid #fff4;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer}
 
 .ov{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
 .box{background:#fff;color:#111;border-radius:18px;padding:24px;width:min(420px,92vw)}
@@ -58,18 +58,18 @@
     <div class="top-row">
       <div class="ico" id="cIco">📷</div>
       <div>
-        <div class="kicker">CHECKIN KONSULTASI SANTRI</div>
+        <div class="kicker" id="cKicker">CHECKIN KONSULTASI SANTRI</div>
         <div class="headline" id="cTitle">SIAP SCAN QR / BARCODE</div>
         <div class="subline" id="cSub">Arahkan kartu konsultasi ke scanner atau kamera.</div>
       </div>
     </div>
     <div class="grid-2">
-      <div class="fld"><label>BPK</label><b id="fAyah">—</b></div>
-      <div class="fld"><label>IBU</label><b id="fIbu">—</b></div>
+      <div class="fld"><label id="lAyah">BPK</label><b id="fAyah">—</b></div>
+      <div class="fld"><label id="lIbu">IBU</label><b id="fIbu">—</b></div>
     </div>
     <div class="fld full"><label>WALI SANTRI DARI</label><b id="fSantri">—</b></div>
     <div class="grid-2">
-      <div class="fld"><label>ALAMAT</label><b id="fAlamat">—</b></div>
+      <div class="fld"><label id="lAlamat">ALAMAT</label><b id="fAlamat">—</b></div>
       <div class="fld"><label>KELAS</label><b id="fKelas">—</b></div>
     </div>
     <div class="cta" id="cCta">MENUNGGU SCAN KARTU</div>
@@ -77,12 +77,13 @@
 
   <div class="foot">
     <span id="camSt">● Scanner aktif</span>
-    <button id="btnManual">⌨ Input Kode Manual</button>
+    <button id="btnManual">⌨ Input Manual</button>
     <button id="btnSync">↻ Sinkron Data (<span id="cntDb">0</span>)</button>
+    <button id="btnPin">🔑 PIN</button>
   </div>
 </div>
 
-<div class="ov" id="lg"><div class="box"><h2>PIN Petugas Konsultasi</h2><input type="password" id="pinInp" placeholder="Masukkan PIN"><button id="pinGo">Masuk</button></div></div>
+<div class="ov" id="lg"><div class="box"><h2>PIN Petugas Konsultasi</h2><input type="password" id="pinInp" placeholder="Masukkan PIN (default: 1234)"><button id="pinGo">Simpan &amp; Muat Data</button></div></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -96,7 +97,7 @@ const FIREBASE = {
 };
 
 const $ = s => document.querySelector(s);
-let PIN = localStorage.getItem('pinKonsultasi') || localStorage.getItem('pinJ') || '';
+let PIN = localStorage.getItem('pinKonsultasi') || '1234';
 let DB_MAP = {}, SCANNED = {}, ANTREAN = [], snd = true, AC = null, lastKode = '', lastTs = 0;
 
 try { DB_MAP = JSON.parse(localStorage.getItem('kons_db_map') || '{}'); } catch (e) {}
@@ -128,8 +129,10 @@ $('#snd').onclick = () => { snd = !snd; $('#snd').textContent = snd ? '🔊' : '
 // ===== FIREBASE REALTIME PUSH KE SVIS TV (< 100 ms) =====
 if (!firebase.apps.length) firebase.initializeApp(FIREBASE);
 const FB = firebase.database();
+let fbConnected = false;
 FB.ref('.info/connected').on('value', s => {
-  $('#stBar').textContent = s.val() ? '⚡ Firebase Realtime Aktif' : '⚠ Offline (Mode Cache Lokal)';
+  fbConnected = !!s.val();
+  $('#stBar').textContent = fbConnected ? '⚡ Firebase Realtime Aktif' : '⚠ Firebase Terputus';
 });
 
 function pushKeTV(payload) {
@@ -137,7 +140,9 @@ function pushKeTV(payload) {
     id: String(Date.now()),
     waktu: jamWib().slice(0, 5),
     ts: firebase.database.ServerValue.TIMESTAMP
-  }, payload)).catch(() => {});
+  }, payload)).catch(err => {
+    $('#stBar').textContent = '❌ Firebase Rules Ditolak: ' + (err.code || err.message);
+  });
 }
 
 // ===== SINKRON CACHE LOKAL & ANTREAN SHEETS =====
@@ -163,25 +168,27 @@ async function muatDaftarDariServer() {
       $('#pinInp').focus();
       return;
     }
-    const list = r.data || r.list || r.rows || [];
-    if (Array.isArray(list) && list.length) {
-      const baru = {};
+    const list = r.data || [];
+    if (Array.isArray(list)) {
+      const baru = {}, scannedBaru = {};
       list.forEach(item => {
-        const k = String(item.kode || item.id || item.no || '').trim().toUpperCase();
+        const k = String(item.kode || '').trim().toUpperCase();
         if (!k) return;
         baru[k] = {
           kode: k,
-          santri: item.santri || item.nama || '-',
-          ayah: item.ayah || item.bpk || '-',
-          ibu: item.ibu || '-',
-          alamat: item.alamat || '-',
-          kelas: item.kelas || '-',
-          jenis: item.jenis || 'WALI',
-          siapaKonsultasi: item.siapaKonsultasi || '-'
+          jenis: item.jenis || (k.startsWith('HQ-') ? 'HALAQOH' : 'WALI'),
+          santri: item.santri || '-',
+          ayah: item.ayah || '—',
+          ibu: item.ibu || '—',
+          alamat: item.alamat || '—',
+          kelas: item.kelas || '—',
+          siapaKonsultasi: item.siapaKonsultasi || '-',
+          lokasiKonsultasi: item.lokasiKonsultasi || '-'
         };
-        if (item.sudah || item.waktuScan) SCANNED[k] = item.waktuScan || 'TERCATAT';
+        if (item.sudah) scannedBaru[k] = item.waktuScan || 'TERCATAT';
       });
       DB_MAP = baru;
+      SCANNED = Object.assign(scannedBaru, SCANNED);
       simpanCache();
     }
   } catch (e) {}
@@ -196,23 +203,30 @@ async function flushAntrean() {
       const item = ANTREAN[0];
       const res = await fetch(API_KONSULTASI, {
         method: 'POST',
-        body: JSON.stringify(Object.assign({ pin: PIN }, item))
+        body: JSON.stringify({ aksi: 'cek', kode: item.kode, pin: PIN })
       });
       const r = await res.json();
-      if (r && r.status && r.status !== 'SIBUK') {
+      if (r && r.status && r.status !== 'PIN_SALAH') {
         if (r.santri && !DB_MAP[item.kode]) {
           DB_MAP[item.kode] = {
             kode: item.kode,
+            jenis: r.jenis || (item.kode.startsWith('HQ-') ? 'HALAQOH' : 'WALI'),
             santri: r.santri || '-',
-            ayah: r.ayah || '-',
-            ibu: r.ibu || '-',
-            alamat: r.alamat || '-',
-            kelas: r.kelas || '-',
-            jenis: r.jenis || 'WALI',
-            siapaKonsultasi: r.siapaKonsultasi || '-'
+            ayah: r.ayah || r.siapaKonsultasi || '—',
+            ibu: r.ibu || r.lokasiKonsultasi || '—',
+            alamat: r.alamat || r.lokasiKonsultasi || '—',
+            kelas: r.kelas || '—',
+            siapaKonsultasi: r.siapaKonsultasi || '-',
+            lokasiKonsultasi: r.lokasiKonsultasi || '-'
           };
-          renderHasil(r.status === 'SUDAH' ? 'warn' : (r.status === 'VALID' ? 'ok' : 'bad'), DB_MAP[item.kode], r.status);
+          const m = r.status === 'SUDAH' ? 'warn' : (r.status === 'VALID' ? 'ok' : 'bad');
+          if (m === 'ok') sOk(); else if (m === 'warn') sWarn(); else sErr();
+          renderHasil(m, Object.assign({ waktuScan: r.waktu }, DB_MAP[item.kode]));
           pushKeTV(Object.assign({ status: r.status }, DB_MAP[item.kode]));
+        } else if (r.status === 'PALSU' && !DB_MAP[item.kode]) {
+          sErr();
+          renderHasil('bad', { kode: item.kode, santri: 'KODE: ' + item.kode, ayah: '—', ibu: '—', alamat: '—', kelas: '—' });
+          pushKeTV({ status: 'PALSU', kode: item.kode, santri: 'QR Tidak Terdaftar (' + item.kode + ')', ayah: '-', ibu: '-' });
         }
         ANTREAN.shift();
         simpanCache();
@@ -226,8 +240,14 @@ async function flushAntrean() {
 }
 
 // ===== RENDER KARTU UTAMA & PROSES SCAN INSTAN (0 MS) =====
-function renderHasil(mode, d, statusCode) {
+function renderHasil(mode, d) {
   const c = $('#card');
+  const isHalaqoh = d.jenis === 'HALAQOH' || String(d.kode || '').startsWith('HQ-');
+  $('#cKicker').textContent = isHalaqoh ? 'CHECKIN HALAQOH SANTRI' : 'CHECKIN KONSULTASI SANTRI';
+  $('#lAyah').textContent = isHalaqoh ? 'PESERTA KONSULTASI' : 'BPK';
+  $('#lIbu').textContent = isHalaqoh ? 'LOKASI HALAQOH' : 'IBU';
+  $('#lAlamat').textContent = isHalaqoh ? 'JADWAL' : 'ALAMAT';
+
   c.className = 'card ' + (mode === 'ok' ? '' : mode);
   if (mode === 'ok') {
     $('#cIco').textContent = '✓';
@@ -266,28 +286,26 @@ function prosesScan(raw) {
     if (SCANNED[kode]) {
       sWarn();
       const info = Object.assign({ waktuScan: SCANNED[kode] }, data);
-      renderHasil('warn', info, 'SUDAH');
+      renderHasil('warn', info);
       pushKeTV(Object.assign({ status: 'SUDAH' }, data));
     } else {
       sOk();
       SCANNED[kode] = wkt;
       simpanCache();
-      renderHasil('ok', data, 'VALID');
+      renderHasil('ok', data);
       pushKeTV(Object.assign({ status: 'VALID' }, data));
-      ANTREAN.push({ aksi: 'scan', kode: kode, waktu: wkt });
+      ANTREAN.push({ kode: kode, waktu: wkt });
       simpanCache();
       flushAntrean();
     }
   } else if (Object.keys(DB_MAP).length > 0) {
     sErr();
-    const palsu = { kode: kode, santri: 'KODE: ' + kode, ayah: '—', ibu: '—', alamat: '—', kelas: '—' };
-    renderHasil('bad', palsu, 'PALSU');
+    renderHasil('bad', { kode: kode, santri: 'KODE: ' + kode, ayah: '—', ibu: '—', alamat: '—', kelas: '—' });
     pushKeTV({ status: 'PALSU', kode: kode, santri: 'QR Tidak Terdaftar (' + kode + ')', ayah: '-', ibu: '-' });
   } else {
-    // Fallback langsung ke server jika cache lokal belum terisi
     $('#cTitle').textContent = 'MEMVERIFIKASI…';
     $('#cSub').textContent = 'Kode: ' + kode;
-    ANTREAN.push({ aksi: 'scan', kode: kode, waktu: wkt });
+    ANTREAN.push({ kode: kode, waktu: wkt });
     simpanCache();
     flushAntrean();
   }
@@ -311,7 +329,7 @@ async function mulaiKamera() {
             if (codes.length && codes[0].rawValue) prosesScan(codes[0].rawValue);
           } catch (e) {}
         }
-      }, 300);
+      }, 250);
     }
   } catch (e) {}
 }
@@ -330,12 +348,13 @@ setInterval(() => {
 }, 400);
 
 $('#btnManual').onclick = () => {
-  const k = prompt('Masukkan nomor / kode kartu konsultasi:');
+  const k = prompt('Masukkan kode kartu (contoh: KS-XXXX atau HQ-XXXX):');
   if (k) prosesScan(k);
 };
 $('#btnSync').onclick = () => { muatDaftarDariServer(); flushAntrean(); };
+$('#btnPin').onclick = () => { $('#pinInp').value = PIN; $('#lg').style.display = 'flex'; $('#pinInp').focus(); };
 $('#pinGo').onclick = () => {
-  PIN = $('#pinInp').value.trim();
+  PIN = $('#pinInp').value.trim() || '1234';
   localStorage.setItem('pinKonsultasi', PIN);
   $('#lg').style.display = 'none';
   muatDaftarDariServer();
