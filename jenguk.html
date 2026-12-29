@@ -40,6 +40,10 @@ body.adm{font-size:18px}body.adm header h1{font-size:30px}
 .card{background:#0a0f1af2;border-radius:18px;padding:18px;margin-bottom:14px}.card h3{margin:0 0 4px;font-size:24px}.card small{opacity:.8;font-size:15px}.card label{display:flex;align-items:center;gap:10px;font-size:20px}
 input[type=checkbox],input[type=radio]{width:26px;height:26px}
 .rw{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}.rw button{flex:none;font-size:20px;padding:14px 22px;min-height:54px;border-radius:14px}
+.sv-test-box{margin-top:14px;padding:14px;border-radius:14px;background:#050a18;border:1px solid #334155}
+.sv-test-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sv-test-grid button{flex:none;font-size:15px;padding:10px 14px;min-height:44px;border-radius:10px;background:#1e293b;color:#f8fafc;border:1px solid #475569}
+.sv-test-grid button:hover{background:#334155}
 .pre{display:flex;gap:8px;flex-wrap:wrap}.pre button{flex:none;font-size:19px;padding:12px 18px;min-height:52px;background:#ffffff26;color:#fff;border:2px solid #fff5;border-radius:12px}
 .seg{display:flex;gap:12px;flex-wrap:wrap}.seg label{flex:1 1 240px;position:relative;justify-content:center;font-size:23px;font-weight:800;padding:22px;border-radius:16px;background:#ffffff22;border:4px solid #fff4;cursor:pointer}.seg input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}.seg label:has(input:checked){background:#fff;color:#0b3d2e;border-color:#fbbf24}
 .modeA{border-radius:16px;padding:18px;text-align:center;font-size:26px;font-weight:800;margin-bottom:12px}.modeA.keluar{background:#1d4ed8}.modeA.kembali{background:#7c3aed}
@@ -202,7 +206,20 @@ const kota=a=>String(a||'').split(' - ')[0];
 const LOGO_SRC=($('header .logo')||{}).src||'';
 let PIN=localStorage.getItem('pinJ')||'',D=null,lokal={},snd=true,AC=null,ver='',TXLOG=[];
 try{D=JSON.parse(localStorage.getItem('dataJ'))}catch(e){}
-const SVIS_DEF={youtube_url:'',running_text:'Selamat datang di Pesantren As-Shidqu • Mohon menjaga ketertiban dan memperhatikan batas waktu penjengukan.',durasi_maks:'60',jam_tutup:'16:30',sesi1_buka:'08:00',sesi2_buka:'13:00',konsultasi_url:DEFAULT_KONSULTASI_API,konsultasi_pin:'',remote_test:'',siaran_cepat:''};
+const SVIS_DEF={
+  youtube_url:'',
+  running_text:'Selamat datang di Pesantren As-Shidqu • Mohon menjaga ketertiban dan memperhatikan batas waktu penjengukan.',
+  durasi_maks:'60',
+  jam_tutup:'16:30',
+  sesi1_buka:'08:00',
+  sesi1_tutup:'11:30',
+  sesi2_buka:'13:00',
+  sesi2_tutup:'16:30',
+  konsultasi_url:DEFAULT_KONSULTASI_API,
+  konsultasi_pin:'',
+  remote_test:'',
+  siaran_cepat:''
+};
 const svisCfg=()=>Object.assign({},SVIS_DEF,(D&&D.svis)||{});
 $('#ttl').textContent=({call:'Panggil Santri',cis:'Check-in Santri (Keluar)',cos:'Check-out Santri (Kembali)',admin:'Admin Penjengukan',cek:'Pemeriksaan Sistem',tv:'SVIS TV',pantau:'Diagnostik & Monitoring Server'}[MODE]||'Check-in Wali Santri')+(LOKET?' · Counter '+LOKET:'');
 $('#bg').style.backgroundImage='url("'+LATAR_FOTO+'")';
@@ -342,7 +359,7 @@ function hasilCos(r){
   if(tl>0){sWarn();tampilHasil('bad','⏰ TERLAMBAT '+fd(tl),info+det)}else{sOk();tampilHasil(false,'✔ TEPAT WAKTU',info+det)}
   kirim({aksi:'kembali',rows:[r.r],tj:t}).then(x=>{if(x&&x.status==='OK'&&(x.sudah.length||x.tolak.length)){sWarn();$('#st').textContent='ℹ Sudah tercatat / ditolak oleh server'}})}
 
-// ===== HELPER YOUTUBE, PLAT & ANTREAN TTS (SHARED ADMIN & TV) =====
+// ===== HELPER YOUTUBE, PLAT, JADWAL & ANTREAN TTS (SHARED ADMIN & TV) =====
 function parseYT(url){
   const u=String(url||'').replace(/\s+/g,'').trim();if(!u)return{vid:'',list:''};
   let vid='',list='';
@@ -354,6 +371,43 @@ function parseYT(url){
 }
 function ejaPlatTTS(plat){
   return String(plat||'').toUpperCase().replace(/[^A-Z0-9]/g,' ').trim().split(/\s+/).map(p=>/^\d+$/.test(p)||p.length<=3?p.split('').join(' '):p).join(', ');
+}
+const JADWAL_LABEL={
+  sesi1_buka:{judul:'BUKA GERBANG SESI 1 (HALAQOH)',tts:'gerbang Sesi 1, Halaqoh'},
+  sesi1_tutup:{judul:'SELESAI / TUTUP SESI 1 (HALAQOH)',tts:'waktu Sesi 1, Halaqoh'},
+  sesi2_buka:{judul:"BUKA GERBANG SESI 2 (TAHFIDZUL QUR'AN)",tts:'gerbang Sesi 2, Tahfidzul Quran'},
+  sesi2_tutup:{judul:"SELESAI / TUTUP SESI 2 (TAHFIDZUL QUR'AN)",tts:'waktu Sesi 2, Tahfidzul Quran'},
+  jam_tutup:{judul:'BATAS AKHIR PENJENGUKAN',tts:'waktu penjengukan'}
+};
+function formatPesanJadwal(slotKey,selisihMenit,jamTarget){
+  const meta=JADWAL_LABEL[slotKey]||{judul:slotKey,tts:slotKey};
+  const jamTxt=jamTarget?(' pukul '+jamTarget+' WIB'):'';
+  if(selisihMenit>0){
+    return{
+      kick:'PEMBERITAHUAN JADWAL · H-'+selisihMenit+' MENIT',
+      ttl:selisihMenit+' MENIT LAGI · '+meta.judul,
+      cd:String(selisihMenit).padStart(2,'0')+':00',
+      msg:'Perhatian, '+selisihMenit+' menit lagi menuju '+meta.judul+jamTxt+'. Mohon wali santri dan petugas bersiap-siap.',
+      tts:'Perhatian, '+selisihMenit+' menit lagi menuju '+meta.tts+(jamTarget?(', pukul '+jamTarget+' waktu Indonesia barat'):'')+'. Mohon wali santri dan petugas bersiap-siap.'
+    };
+  }
+  if(selisihMenit===0){
+    return{
+      kick:'PEMBERITAHUAN JADWAL · TEPAT WAKTU',
+      ttl:'WAKTU '+meta.judul+' TELAH TIBA',
+      cd:'00:00',
+      msg:'Perhatian, jadwal '+meta.judul+jamTxt+' telah tiba.',
+      tts:'Perhatian, jadwal '+meta.tts+(jamTarget?(', pukul '+jamTarget+' waktu Indonesia barat'):'')+' telah tiba.'
+    };
+  }
+  const lewat=Math.abs(selisihMenit);
+  return{
+    kick:'PEMBERITAHUAN LANJUTAN · +' + lewat + ' MENIT',
+    ttl:'SUDAH '+lewat+' MENIT · '+meta.judul,
+    cd:'+'+String(lewat).padStart(2,'0')+':00',
+    msg:'Pemberitahuan berulang (tiap 5 menit): sudah '+lewat+' menit sejak jadwal '+meta.judul+jamTxt+'.',
+    tts:'Perhatian, sudah '+lewat+' menit sejak jadwal '+meta.tts+'. Mohon segera menyesuaikan.'
+  };
 }
 let ttsQ=[],ttsBusy=false;
 function ttsBicara(teks,onStart,onEnd,urgent){
@@ -382,7 +436,7 @@ function ttsNext(){
   }catch(e){fin()}
 }
 
-// ===== MODE ADMIN (PENGATURAN SVIS TV + JADWAL 2 SESI + SIARAN CEPAT) =====
+// ===== MODE ADMIN (PENGATURAN SVIS TV + JADWAL 2 SESI + SIARAN CEPAT + TOMBOL TEST) =====
 let cntA=0,aTab='rt',fS='all',fK='',fQ='',cek={},aksiA='keluar',logA=[],pendA={},tmA=null,lastA='',lastAT=0,tk=0;
 function adminRefresh(){if(!$('#p-rt'))return;renderRT();const a=document.activeElement;if(!(a&&a.closest&&a.closest('#p-st')))renderST()}
 function initAdmin(){
@@ -417,10 +471,12 @@ const hitST=()=>{const q=($('#sq').value||'').trim().toLowerCase(),k=$('#sk').va
 function bangunST(){
   const pre=f=>'<div class="pre">'+['14:00:00','15:00:00','16:00:00','17:00:00','18:00:00'].map(t=>'<button data-for="'+f+'" data-t="'+t+'">'+t.slice(0,5)+'</button>').join('')+'</div>';
   $('#p-st').innerHTML=
-  '<div class="card" style="border:2px solid #10b981"><h3>📺 Pengaturan Layar SVIS TV (Config_SVIS)</h3><small>Tersimpan langsung ke sheet Config_SVIS dan diterapkan otomatis ke layar TV widescreen (termasuk jadwal buka gerbang 2 sesi).</small>'+
+  '<div class="card" style="border:2px solid #10b981"><h3>📺 Pengaturan Layar SVIS TV (Config_SVIS)</h3><small>Tersimpan langsung ke sheet Config_SVIS dan diterapkan otomatis ke layar TV widescreen (jadwal buka &amp; tutup 2 sesi).</small>'+
   '<div class="sv-grid">'+
   '<div class="sv-fld"><label>Jam Buka Sesi 1: Halaqoh (WIB, kosongkan jika off)</label><input type="time" id="svS1" value="08:00"></div>'+
+  '<div class="sv-fld"><label>Jam Tutup Sesi 1: Halaqoh (WIB, kosongkan jika off)</label><input type="time" id="svS1Tutup" value="11:30"></div>'+
   '<div class="sv-fld"><label>Jam Buka Sesi 2: Tahfidzul Qur\'an (WIB, kosongkan jika off)</label><input type="time" id="svS2" value="13:00"></div>'+
+  '<div class="sv-fld"><label>Jam Tutup Sesi 2: Tahfidzul Qur\'an (WIB, kosongkan jika off)</label><input type="time" id="svS2Tutup" value="16:30"></div>'+
   '<div class="sv-fld"><label>Jam Tutup Gerbang / Selesai Jenguk (WIB)</label><input type="time" id="svTutup" value="16:30"></div>'+
   '<div class="sv-fld"><label>Durasi Maksimal Jenguk Per Santri (Menit)</label><input type="number" id="svDur" min="5" max="480" value="60"></div>'+
   '<div class="sv-fld"><label>URL / Link Video atau Playlist YouTube</label><input type="text" id="svYt" placeholder="https://www.youtube.com/watch?v=..."><small id="svYtPrev" style="color:#34d399;display:block;margin-top:4px"></small></div>'+
@@ -428,7 +484,23 @@ function bangunST(){
   '<div class="sv-fld"><label>PIN Endpoint Konsultasi (opsional jika beda)</label><input type="text" id="svKonPin" placeholder="Kosongkan jika sama dengan PIN petugas"></div>'+
   '<div class="sv-fld" style="grid-column:1/-1"><label>Teks Running Text (Ticker Bawah TV)</label><input type="text" id="svTick" placeholder="Pengumuman berjalan di layar TV…"></div>'+
   '</div>'+
-  '<div class="rw"><button class="y" id="svSave">💾 Simpan Pengaturan SVIS TV</button><button class="n" id="svTtsTest" style="background:#0284c7">🔊 Tes Suara Pengumuman TV</button><span id="svMsg" style="font-weight:700"></span></div></div>'+
+  '<div class="rw"><button class="y" id="svSave">💾 Simpan Pengaturan SVIS TV</button><button class="n" id="svTtsTest" style="background:#0284c7">🔊 Tes Suara Pengumuman TV</button><span id="svMsg" style="font-weight:700"></span></div>'+
+
+  '<div class="sv-test-box">'+
+    '<div style="font-weight:800;color:#38bdf8">🧪 Tombol Test Jadwal 2 Sesi &amp; Pemberitahuan (15 Menit Sebelum -&gt; Tiap 5 Menit)</div>'+
+    '<small>Gunakan untuk menguji tampilan &amp; suara di TV sebelum jam asli berjalan tanpa error.</small>'+
+    '<div class="sv-test-grid">'+
+      '<button type="button" data-svtest="sesi1_buka|15">Test Buka Sesi 1 (H-15m)</button>'+
+      '<button type="button" data-svtest="sesi1_tutup|15">Test Tutup Sesi 1 (H-15m)</button>'+
+      '<button type="button" data-svtest="sesi2_buka|15">Test Buka Sesi 2 (H-15m)</button>'+
+      '<button type="button" data-svtest="sesi2_tutup|15">Test Tutup Sesi 2 (H-15m)</button>'+
+      '<button type="button" data-svtest="sesi1_tutup|0">Test Tepat Tutup Sesi 1 (0m)</button>'+
+      '<button type="button" data-svtest="sesi2_tutup|-5">Test +5m Setelah Tutup Sesi 2</button>'+
+      '<button type="button" id="svTestSeq" style="background:#0f766e">▶ Test Urutan 15m -&gt; 10m -&gt; 5m -&gt; 0m -&gt; +5m</button>'+
+      '<button type="button" id="svTestStop" style="background:#991b1b">⏹ Stop / Reset Alert TV</button>'+
+    '</div>'+
+    '<div id="svTestOut" style="margin-top:8px;font-size:14px;font-weight:700;color:#34d399"></div>'+
+  '</div></div>'+
 
   '<div class="card" style="border:2px solid #38bdf8"><h3>📢 Siaran Cepat ke Layar SVIS TV (Teks + Suara)</h3><small>Klik tombol untuk memunculkan pengumuman besar beserta pengumuman suara TTS langsung di layar TV.</small>'+
   '<div class="rw">'+
@@ -458,7 +530,24 @@ function bangunST(){
       $('#svMsg').textContent='❌ Link YouTube tidak valid! Gunakan link video atau playlist YouTube.';
       return;
     }
-    const pl={aksi:'svis_save',youtube_url:ytRaw,running_text:$('#svTick').value.trim(),durasi_maks:$('#svDur').value.trim()||'60',jam_tutup:$('#svTutup').value||'16:30',sesi1_buka:$('#svS1').value||'',sesi2_buka:$('#svS2').value||'',konsultasi_url:$('#svKonUrl').value.trim(),konsultasi_pin:$('#svKonPin').value.trim()};
+    const s1B=$('#svS1').value||'';
+    const s1T=$('#svS1Tutup').value||'';
+    const s2B=$('#svS2').value||'';
+    const s2T=$('#svS2Tutup').value||'';
+    const jTup=$('#svTutup').value||s2T||s1T||'16:30';
+    const pl={
+      aksi:'svis_save',
+      youtube_url:ytRaw,
+      running_text:$('#svTick').value.trim(),
+      durasi_maks:$('#svDur').value.trim()||'60',
+      jam_tutup:jTup,
+      sesi1_buka:s1B,
+      sesi1_tutup:s1T,
+      sesi2_buka:s2B,
+      sesi2_tutup:s2T,
+      konsultasi_url:$('#svKonUrl').value.trim(),
+      konsultasi_pin:$('#svKonPin').value.trim()
+    };
     D.svis=Object.assign({},D.svis||{},pl);
     $('#svMsg').style.color='#fbbf24';
     $('#svMsg').textContent='Menyimpan ke Config_SVIS…';
@@ -481,10 +570,10 @@ function bangunST(){
     $('#svMsg').textContent='🔊 Memutar tes suara TTS Bahasa Indonesia…';
   };
 
-  async function kirimSiaran(jenis,judul,teks,suaraTeks,plat){
+  async function kirimSiaran(jenis,judul,teks,suaraTeks,plat,kindOverride,cdOverride){
     $('#svBrMsg').style.color='#fbbf24';
     $('#svBrMsg').textContent='Mengirim siaran ke Layar SVIS TV…';
-    const r=await kirim({aksi:'siaran_cepat',jenis:jenis,judul:judul,teks:teks,suara_teks:suaraTeks||teks,plat:plat||''});
+    const r=await kirim({aksi:'siaran_cepat',jenis:jenis,judul:judul,teks:teks,suara_teks:suaraTeks||teks,plat:plat||'',kind:kindOverride||'',cd:cdOverride||''});
     emit('siaran_cepat',[0],jenis);
     if(r&&r.status==='OK'){
       $('#svBrMsg').style.color='#34d399';
@@ -494,6 +583,53 @@ function bangunST(){
       $('#svBrMsg').textContent='⚠ Gagal/antre mengirim siaran';
     }
   }
+
+  function ambilJamSlot(slotKey){
+    const map={
+      sesi1_buka:$('#svS1')&&$('#svS1').value,
+      sesi1_tutup:$('#svS1Tutup')&&$('#svS1Tutup').value,
+      sesi2_buka:$('#svS2')&&$('#svS2').value,
+      sesi2_tutup:$('#svS2Tutup')&&$('#svS2Tutup').value,
+      jam_tutup:$('#svTutup')&&$('#svTutup').value
+    };
+    return map[slotKey]||(svisCfg()[slotKey]||'');
+  }
+
+  async function jalankanTestSlot(slotKey,selisihMenit){
+    const jamTarget=ambilJamSlot(slotKey);
+    const p=formatPesanJadwal(slotKey,selisihMenit,jamTarget);
+    $('#svTestOut').style.color='#38bdf8';
+    $('#svTestOut').textContent='Menguji '+slotKey+' ('+selisihMenit+'m) -> '+p.ttl;
+    await kirimSiaran('jadwal_test',p.ttl,p.msg,p.tts,'',selisihMenit<0?'habis':(selisihMenit<=15?'warn':'sesi'),p.cd);
+  }
+
+  document.querySelectorAll('[data-svtest]').forEach(btn=>{
+    btn.onclick=()=>{
+      const [slotKey,mStr]=btn.dataset.svtest.split('|');
+      jalankanTestSlot(slotKey,Number(mStr));
+    };
+  });
+
+  let seqBusy=false;
+  $('#svTestSeq').onclick=async()=>{
+    if(seqBusy)return;
+    seqBusy=true;
+    const steps=[15,10,5,0,-5];
+    for(let i=0;i<steps.length;i++){
+      await jalankanTestSlot('sesi1_tutup',steps[i]);
+      if(i<steps.length-1)await zz(2500);
+    }
+    $('#svTestOut').style.color='#34d399';
+    $('#svTestOut').textContent='✔ Selesai menguji urutan 15m -> 10m -> 5m -> 0m -> +5m.';
+    seqBusy=false;
+  };
+
+  $('#svTestStop').onclick=async()=>{
+    await kirimSiaran('clear','','','','','clear','');
+    $('#svTestOut').style.color='#fbbf24';
+    $('#svTestOut').textContent='⏹ Perintah reset/stop alert dikirim ke TV ('+jam()+').';
+  };
+
   $('#brMinggir').onclick=()=>kirimSiaran(
     'minggir',
     'MOHON MENJAGA AKSES JALAN',
@@ -539,9 +675,13 @@ function renderST(){if(!D||!$('#tbS'))return;const sk=$('#sk'),kls=[...new Set(D
     const jtM=String(sv.jam_tutup||'16:30').match(/(\d{2}:\d{2})/);
     $('#svTutup').value=jtM?jtM[1]:'16:30';
     const s1M=String(sv.sesi1_buka||'').match(/(\d{2}:\d{2})/);
+    const s1TM=String(sv.sesi1_tutup||'').match(/(\d{2}:\d{2})/);
     const s2M=String(sv.sesi2_buka||'').match(/(\d{2}:\d{2})/);
+    const s2TM=String(sv.sesi2_tutup||'').match(/(\d{2}:\d{2})/);
     $('#svS1').value=s1M?s1M[1]:'';
+    $('#svS1Tutup').value=s1TM?s1TM[1]:'';
     $('#svS2').value=s2M?s2M[1]:'';
+    $('#svS2Tutup').value=s2TM?s2TM[1]:'';
     $('#svKonUrl').value=sv.konsultasi_url||'';
     $('#svKonPin').value=sv.konsultasi_pin||'';
     $('#svYt').dataset.init='1';
@@ -916,20 +1056,27 @@ function tvRefresh(){
   ensureYtPlayer(sv.youtube_url);
   if(sv.running_text!==tvLastTicker){tvLastTicker=sv.running_text;$('#tvTicker').textContent=sv.running_text||'Selamat datang di Pesantren As-Shidqu.'}
 
-  // Siaran Cepat dari Admin
+  // Siaran Cepat & Test Jadwal dari Admin
   if(sv.siaran_cepat){
     try{
       const sc=JSON.parse(sv.siaran_cepat);
       if(sc&&sc.id&&sc.id!==tvLastSiaranId&&(Date.now()-sc.ts<90000)){
         tvLastSiaranId=sc.id;
         try{localStorage.setItem('svis_last_siaran_id',sc.id)}catch(e){}
+        if(sc.jenis==='clear'||sc.kind==='clear'){
+          tvSiaranPopup=null;
+          tvSimPopup=null;
+          try{'speechSynthesis' in window&&window.speechSynthesis.cancel()}catch(e){}
+          tvClockTick();
+          return;
+        }
         ytSetExpanded(false);
         tvSiaranPopup={
           until:Date.now()+25000,
-          kind:'siaran',
-          kick:'📢 SIARAN LANGSUNG PANITIA',
+          kind:sc.kind||'siaran',
+          kick:sc.kind==='warn'||sc.kind==='habis'||sc.kind==='sesi'?'🧪 SIMULASI / PEMBERITAHUAN JADWAL':'📢 SIARAN LANGSUNG PANITIA',
           ttl:sc.judul||'PENGUMUMAN PENTING',
-          cd:sc.plat?sc.plat:'INFO',
+          cd:sc.cd||(sc.plat?sc.plat:'INFO'),
           msg:sc.teks||''
         };
         ttsBicara(sc.suara_teks||sc.teks,()=>tvDuckVideo(true),()=>tvDuckVideo(false),true);
@@ -1043,6 +1190,16 @@ function tvSpeakGuarded(key,guardScope,curMin,teks){
   ttsBicara(teks,()=>tvDuckVideo(true),()=>tvDuckVideo(false),false);
 }
 
+// Mengecek apakah selisihMenit masuk aturan: tepat 15 menit sebelum, lalu tiap 5 menit setelahnya sampai selesai
+function matchInterval15ThenEvery5(diffSec,endAfterSec){
+  const selisihMenit=Math.ceil(diffSec/60);
+  const lewatSec=-diffSec;
+  if(lewatSec>endAfterSec)return null;
+  if(selisihMenit===15)return 15;
+  if(selisihMenit<15&&selisihMenit%5===0)return selisihMenit;
+  return null;
+}
+
 function tvClockTick(){
   if(MODE!=='tv')return;
   const now=nowSrv(),j=jam(),curMin=j.slice(0,5),nSec=sc2(j),sv=svisCfg(),today=tglTodayKey();
@@ -1050,16 +1207,28 @@ function tvClockTick(){
   if($('#tvTgl'))$('#tvTgl').textContent=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now);
   renderSholatGrid();
 
-  const jtMatch=String(sv.jam_tutup||'16:30').match(/(\d{2}:\d{2})/);
-  const jt=jtMatch?jtMatch[1]:'16:30';
+  const s1B=String(sv.sesi1_buka||'').match(/(\d{2}:\d{2})/);
+  const s1T=String(sv.sesi1_tutup||'').match(/(\d{2}:\d{2})/);
+  const s2B=String(sv.sesi2_buka||'').match(/(\d{2}:\d{2})/);
+  const s2T=String(sv.sesi2_tutup||'').match(/(\d{2}:\d{2})/);
+  const jtM=String(sv.jam_tutup||'16:30').match(/(\d{2}:\d{2})/);
+  const jt=jtM?jtM[1]:'16:30';
   const jtSec=sc2(jt+':00'),sisaGate=jtSec-nSec;
-  const s1M=String(sv.sesi1_buka||'').match(/(\d{2}:\d{2})/),s2M=String(sv.sesi2_buka||'').match(/(\d{2}:\d{2})/);
-  const sesiList=[
-    s1M?{idx:1,label:'SESI 1 (HALAQOH)',ttsNama:'Sesi 1, Halaqoh',jam:s1M[1]}:null,
-    s2M?{idx:2,label:"SESI 2 (TAHFIDZUL QUR'AN)",ttsNama:'Sesi 2, Tahfidzul Quran',jam:s2M[1]}:null
+
+  const sesiBukaList=[
+    s1B?{key:'sesi1_buka',idx:1,label:'SESI 1 (HALAQOH)',jam:s1B[1]}:null,
+    s2B?{key:'sesi2_buka',idx:2,label:"SESI 2 (TAHFIDZUL QUR'AN)",jam:s2B[1]}:null
   ].filter(Boolean);
 
-  const nextSesi=sesiList.find(s=>sc2(s.jam+':00')>nSec);
+  const jadwalPantau=[
+    s1B?{key:'sesi1_buka',jam:s1B[1],kind:'sesi',endAfterSec:1800}:null,
+    s1T?{key:'sesi1_tutup',jam:s1T[1],kind:'warn',endAfterSec:1800}:null,
+    s2B?{key:'sesi2_buka',jam:s2B[1],kind:'sesi',endAfterSec:1800}:null,
+    s2T?{key:'sesi2_tutup',jam:s2T[1],kind:'habis',endAfterSec:3600}:null,
+    (!s2T&&jt)?{key:'jam_tutup',jam:jt,kind:'habis',endAfterSec:3600}:null
+  ].filter(Boolean);
+
+  const nextSesi=sesiBukaList.find(s=>sc2(s.jam+':00')>nSec);
   const gEl=$('#tvGate');
   if(gEl){
     if(sisaGate<=0){gEl.className='tv-gate closed';gEl.textContent='🔴 WAKTU JENGUK SELESAI'}
@@ -1070,7 +1239,7 @@ function tvClockTick(){
 
   const pop=$('#tvPopup');if(!pop)return;
 
-  // Prioritas 1: Siaran Cepat dari Admin
+  // Prioritas 1: Siaran Cepat / Test Jadwal dari Admin
   if(tvSiaranPopup&&Date.now()<tvSiaranPopup.until){
     ytSetExpanded(false);
     pop.className='tv-popup on '+tvSiaranPopup.kind;
@@ -1088,93 +1257,57 @@ function tvClockTick(){
 
   let activePop=null;
 
-  // Cek jadwal buka gerbang 2 sesi: H-15, H-10, H-5, dan saat buka
-  let sesiPop=null;
-  for(const s of sesiList){
-    const diff=sc2(s.jam+':00')-nSec;
-    if(diff>0&&diff<=900){
-      const remMin=Math.ceil(diff/60);
-      const mm=String(Math.floor(diff/60)).padStart(2,'0'),ss=String(diff%60).padStart(2,'0');
-      sesiPop={
-        cls:'sesi',
-        kick:'JADWAL BUKA GERBANG · '+s.label,
-        ttl:'GERBANG '+s.label+' BUKA SEBENTAR LAGI',
-        cd:mm+':'+ss,
-        msg:'Gerbang akan dibuka pukul '+s.jam+' WIB. Wali santri dimohon bersiap-siap.'
+  // Aturan 15 menit sebelum -> tiap 5 menit setelahnya sampai selesai untuk jadwal 2 sesi & tutup
+  for(const item of jadwalPantau){
+    const diffSec=sc2(item.jam+':00')-nSec;
+    const slotMenit=matchInterval15ThenEvery5(diffSec,item.endAfterSec);
+    if(slotMenit!==null){
+      const msgObj=formatPesanJadwal(item.key,slotMenit,item.jam);
+      const popKind=slotMenit<0?'habis':(slotMenit<=15?item.kind:'sesi');
+      activePop={
+        cls:popKind,
+        kick:msgObj.kick,
+        ttl:msgObj.ttl,
+        cd:msgObj.cd,
+        msg:msgObj.msg
       };
-      if(remMin===15||remMin===10||remMin===5){
-        tvSpeakGuarded(
-          today+'_s'+s.idx+'_m'+remMin,
-          'sesi_'+s.idx,
-          curMin,
-          'Perhatian, gerbang '+s.ttsNama+' akan dibuka '+remMin+' menit lagi, pada pukul '+s.jam+' waktu Indonesia barat. Wali santri dimohon bersiap-siap.'
-        );
-      }
-      break;
-    }else if(diff<=0&&diff>=-90){
-      sesiPop={
-        cls:'sesi',
-        kick:'JADWAL BUKA GERBANG · '+s.label,
-        ttl:'GERBANG '+s.label+' SUDAH DIBUKA',
-        cd:'BUKA',
-        msg:'Silakan wali santri memasuki area sesuai arahan petugas.'
-      };
-      tvSpeakGuarded(
-        today+'_s'+s.idx+'_m0',
-        'sesi_'+s.idx,
-        curMin,
-        'Perhatian, gerbang '+s.ttsNama+' telah dibuka. Kepada wali santri dipersilakan masuk sesuai arahan petugas.'
-      );
+      tvSpeakGuarded(today+'_'+item.key+'_m'+slotMenit,'jadwal_'+item.key,curMin,msgObj.tts);
       break;
     }
   }
 
-  // Cek Waktu Sholat H-15 Menit
-  if(tvSholat){
+  // Cek Waktu Sholat H-15 Menit -> tiap 5 menit setelahnya sampai selesai (+20 menit)
+  if(!activePop&&tvSholat){
     for(const nm of ['Dzuhur','Ashar','Maghrib']){
       const tm=tvSholat[nm.toLowerCase()];if(!tm)continue;
-      const diff=sc2(tm+':00')-nSec;
-      if(diff<=900&&diff>=-120){
-        const mm=String(Math.floor(Math.max(0,diff)/60)).padStart(2,'0'),ss=String(Math.max(0,diff)%60).padStart(2,'0');
+      const diffSec=sc2(tm+':00')-nSec;
+      const slotMenit=matchInterval15ThenEvery5(diffSec,1200);
+      if(slotMenit!==null){
+        const mm=String(Math.floor(Math.max(0,diffSec)/60)).padStart(2,'0'),ss=String(Math.max(0,diffSec)%60).padStart(2,'0');
         activePop={
-          cls:'sholat',kick:'PENGINGAT WAKTU SHOLAT KEMENAG RI',
-          ttl:diff>0?'WAKTU SHOLAT '+nm.toUpperCase()+' SEBENTAR LAGI':'WAKTU SHOLAT '+nm.toUpperCase()+' TELAH TIBA',
-          cd:diff>0?(mm+':'+ss):'ADZAN',
-          msg:diff>0?'Wali santri dan santri dimohon bersiap-siap melaksanakan sholat '+nm+'.':'Mari bersegera melaksanakan sholat '+nm+' berjamaah.'
+          cls:'sholat',
+          kick:'PENGINGAT WAKTU SHOLAT KEMENAG RI',
+          ttl:slotMenit>0?'SHOLAT '+nm.toUpperCase()+' ('+slotMenit+' MENIT LAGI)':'WAKTU SHOLAT '+nm.toUpperCase(),
+          cd:slotMenit>0?(mm+':'+ss):'ADZAN',
+          msg:slotMenit>0?'Wali santri dan santri dimohon bersiap-siap melaksanakan sholat '+nm+'.':'Mari bersegera melaksanakan sholat '+nm+' berjamaah.'
         };
-        if(diff>0&&diff<=900)tvSpeakGuarded(today+'_sh_'+nm,'sholat_'+nm,curMin,'Perhatian, waktu sholat '+nm+' 15 menit lagi. Wali santri dan santri dimohon bersiap-siap.');
+        tvSpeakGuarded(
+          today+'_sh_'+nm+'_m'+slotMenit,
+          'sholat_'+nm,
+          curMin,
+          slotMenit>0
+            ?('Perhatian, waktu sholat '+nm+' '+slotMenit+' menit lagi. Wali santri dan santri dimohon bersiap-siap.')
+            :('Perhatian, waktu sholat '+nm+'. Mari bersegera melaksanakan sholat '+nm+' berjamaah.')
+        );
         break;
       }
     }
   }
 
-  // Cek Batas Waktu Tutup Jengukan H-30 s/d Habis
-  if(sisaGate<=1800&&sisaGate>=-180){
-    const mm=String(Math.floor(Math.max(0,sisaGate)/60)).padStart(2,'0'),ss=String(Math.max(0,sisaGate)%60).padStart(2,'0');
-    if(sisaGate>0){
-      activePop={
-        cls:'warn',kick:'PERINGATAN BATAS WAKTU PENJENGUKAN',
-        ttl:'WAKTU JENGUKAN AKAN SEGERA BERAKHIR',cd:mm+':'+ss,
-        msg:'Kepada seluruh santri dan wali santri harap bersiap menuju loket check-out sebelum pukul '+jt+' WIB.'
-      };
-      const remMin=Math.ceil(sisaGate/60);
-      if(remMin===30)tvSpeakGuarded(today+'_jg_30','jenguk_tutup',curMin,'Perhatian, waktu jengukan tinggal 30 menit lagi.');
-      else if([25,20,15,10,5].includes(remMin))tvSpeakGuarded(today+'_jg_'+remMin,'jenguk_tutup',curMin,'Perhatian, waktu jengukan tinggal '+remMin+' menit lagi. Harap bersiap menuju loket check-out.');
-    }else{
-      activePop={
-        cls:'habis',kick:'BATAS WAKTU PENJENGUKAN BERAKHIR',
-        ttl:'WAKTU JENGUKAN TELAH HABIS',cd:'00:00',
-        msg:'Kepada seluruh santri dan wali santri dimohon segera menuju loket check-out sekarang juga.'
-      };
-      tvSpeakGuarded(today+'_jg_0','jenguk_tutup',curMin,'Perhatian, waktu jengukan telah habis. Kepada seluruh santri dan wali santri dimohon segera menuju loket check-out.');
-    }
-  }
-
-  const finalPop=activePop||sesiPop;
-  if(finalPop){
+  if(activePop){
     ytSetExpanded(false);
-    pop.className='tv-popup on '+finalPop.cls;
-    $('#tvPopKick').textContent=finalPop.kick;$('#tvPopTtl').textContent=finalPop.ttl;$('#tvPopCd').textContent=finalPop.cd;$('#tvPopMsg').textContent=finalPop.msg;
+    pop.className='tv-popup on '+activePop.cls;
+    $('#tvPopKick').textContent=activePop.kick;$('#tvPopTtl').textContent=activePop.ttl;$('#tvPopCd').textContent=activePop.cd;$('#tvPopMsg').textContent=activePop.msg;
   }else{
     pop.className='tv-popup';
   }
@@ -1244,7 +1377,7 @@ async function runHealthChecks(){
   const sv=svisCfg(),d=tglTodayKey(),[y,m,day]=d.split('-');
   const checks=await Promise.all([
     probe(async()=>{const r=await fetch(API+'?'+new URLSearchParams({pin:PIN,action:'dyn',sejak:'0',client:'PANTAU'}));const j=await r.json();if(j.status==='PIN_SALAH')throw new Error('PIN salah');return{http:r.status,det:'Exec server: '+(j.execution_ms||0)+' ms'}}),
-    probe(async()=>{const r=await fetch(API+'?'+new URLSearchParams({pin:PIN,action:'svis_get',client:'PANTAU'}));const j=await r.json();if(!j.svis)throw new Error('Config_SVIS kosong — deploy ulang Apps Script New Version');return{http:r.status,det:'S1 '+(j.svis.sesi1_buka||'-')+' · S2 '+(j.svis.sesi2_buka||'-')+' · Tutup '+j.svis.jam_tutup}}),
+    probe(async()=>{const r=await fetch(API+'?'+new URLSearchParams({pin:PIN,action:'svis_get',client:'PANTAU'}));const j=await r.json();if(!j.svis)throw new Error('Config_SVIS kosong — deploy ulang Apps Script New Version');return{http:r.status,det:'S1 '+(j.svis.sesi1_buka||'-')+'-'+(j.svis.sesi1_tutup||'-')+' · S2 '+(j.svis.sesi2_buka||'-')+'-'+(j.svis.sesi2_tutup||'-')}}),
     probe(async()=>{const u=sv.konsultasi_url;if(!u)throw new Error('URL Konsultasi kosong');const r=await fetch(u,{method:'POST',body:JSON.stringify({aksi:'ping',pin:sv.konsultasi_pin||PIN})});const j=await r.json();if(j.status==='PIN_SALAH')return{st:'ok',http:r.status,det:'Endpoint Aktif (atur PIN Konsultasi di Admin jika berbeda)'};return{http:r.status,det:'Status: '+(j.status||'OK')}}),
     probe(async()=>{const r=await fetch('https://api.myquran.com/v2/sholat/jadwal/1213/'+y+'/'+m+'/'+day);const j=await r.json();if(!j.status)throw new Error('Jadwal invalid');return{http:r.status,det:'Maghrib '+j.data.jadwal.maghrib+' WIB'}}),
     probe(async()=>{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=-6.9765&longitude=108.4841&current=temperature_2m&timezone=Asia%2FJakarta');const j=await r.json();if(!j.current||j.current.temperature_2m===undefined)throw new Error('Data cuaca kosong');return{http:r.status,det:'Suhu Kuningan '+j.current.temperature_2m+'°C'}}),
