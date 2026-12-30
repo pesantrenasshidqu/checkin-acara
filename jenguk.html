@@ -1439,6 +1439,138 @@ function buildPantauReport(){
   ].join('\n');
 }
 
+// ===== SVIS: PEMISAHAN PERAN. Tempel tepat DI ATAS baris "// ===== STARTUP =====" =====
+(()=>{
+const hal=(location.pathname.match(/\/(pantau|admin|jenguk)(\.html)?$/i)||[])[1];
+if((hal==='pantau'||hal==='admin')&&!UP.get('mode')){const u=new URL(location.href);u.searchParams.set('mode',hal);location.replace(u);return}
+const LAYAR=MODE==='tv'||(hal==='jenguk'&&!['admin','pantau','cek'].includes(MODE));
+
+// ---------- KATALOG EVENT ----------
+const EV={};
+[1,2].forEach(s=>['buka','tutup'].forEach(f=>[15,10,5,0].concat(f==='tutup'?[-5]:[]).forEach(m=>{
+  const k='sesi'+s+'_'+f+'|'+m,a=f==='buka'?'Pembukaan':'Penutupan';
+  const d=m>0?{judul:'{menit_lagi} MENIT LAGI',sub:a+' {sesi}: {nama_sesi}',tts:'Perhatian, {menit_lagi} menit lagi '+a.toLowerCase()+' {sesi}, {nama_sesi}.'}
+    :m<0?{judul:'{sesi} TELAH DITUTUP',sub:'Sudah lewat 5 menit sejak pukul {jam_selesai} WIB.',tts:'Perhatian, {sesi} sudah ditutup lima menit yang lalu. Mohon segera menuju loket check-out.'}
+    :f==='buka'?{judul:'{sesi} TELAH DIBUKA',sub:'{nama_sesi} · pukul {jam_mulai} WIB',tts:'{sesi}, {nama_sesi}, telah dibuka.'}
+    :{judul:'WAKTU {sesi} HABIS',sub:'Seluruh santri dan wali santri dimohon menuju loket check-out.',tts:'Perhatian, waktu {sesi} telah habis. Seluruh santri dan wali santri dimohon segera menuju loket check-out.'};
+  EV[k]=Object.assign({suara:true,s:s,f:f,m:m,label:'Sesi '+s+' '+(f==='buka'?'Buka':'Tutup')+' '+(m>0?'H-'+m+'m':m<0?'+5m':'0m')},d)})));
+const merah=e=>e.f==='tutup'&&e.m===0;
+const conf=()=>{try{return Object.assign({lang:'id-ID',voice:'',ev:{}},JSON.parse(svisCfg().teks_layar||localStorage.getItem('svis_teks')||'{}'))}catch(e){return{lang:'id-ID',voice:'',ev:{}}}};
+const jm=k=>(String(svisCfg()[k]||'').match(/\d{2}:\d{2}/)||[''])[0];
+const isi=(t,e)=>{const v={sesi:'Sesi '+e.s,nama_sesi:e.s===1?'Halaqoh':"Tahfidzul Qur'an",jam_mulai:jm('sesi'+e.s+'_buka'),jam_selesai:jm('sesi'+e.s+'_tutup'),menit_lagi:Math.abs(e.m)};return String(t).replace(/\{(\w+)\}/g,(x,n)=>n in v?v[n]:x)};
+const rakit=(k,c=conf())=>{const e=Object.assign({},EV[k],c.ev[k]);return{k:k,merah:merah(e),suara:e.suara,judul:isi(e.judul,e),sub:isi(e.sub,e),tts:isi(e.tts,e)}};
+
+// ---------- SUARA: yang terbaru selalu menang ----------
+let gen=0,timers=[],nodes=[];
+function diam(){gen++;timers.forEach(clearTimeout);timers=[];nodes.forEach(o=>{try{o.stop()}catch(e){}});nodes=[];ttsQ=[];ttsBusy=false;if(window.speechSynthesis)speechSynthesis.cancel();tvDuckVideo(false)}
+function bicara(teks,opt){
+  diam();if(!snd||!teks)return;const g=gen,c=opt||conf();
+  try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();AC.resume();
+    [523,659,784].forEach((f,i)=>{const o=AC.createOscillator(),v=AC.createGain(),t=AC.currentTime+i*.18;o.frequency.value=f;v.gain.value=.2;v.gain.setTargetAtTime(.001,t+.2,.08);o.connect(v);v.connect(AC.destination);o.start(t);o.stop(t+.5);nodes.push(o)})}catch(e){}
+  if(!window.speechSynthesis)return;
+  timers.push(setTimeout(()=>{const u=new SpeechSynthesisUtterance(teks),vs=speechSynthesis.getVoices();
+    u.lang=c.lang;u.rate=.95;const v=vs.find(x=>x.name===c.voice)||vs.find(x=>x.lang.replace('_','-').startsWith(c.lang.slice(0,2)));if(v)u.voice=v;
+    u.onend=u.onerror=()=>{if(g===gen)tvDuckVideo(false)};tvDuckVideo(true);speechSynthesis.speak(u)},700));
+}
+ttsBicara=teks=>bicara(teks);
+
+// ---------- LAYAR (tv.html & jenguk.html) ----------
+if(LAYAR){
+  let cur=null,lastSc=localStorage.getItem('svis_sc_'+MODE)||'',lastRt='';const nonce=new Set();
+  if(MODE!=='tv')document.head.insertAdjacentHTML('beforeend','<style>#svPop{position:fixed;inset:0;z-index:180;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:#fff}#svPop h2{font-size:clamp(34px,6vw,84px);margin:8px}#svPop .cd{font:900 clamp(50px,9vw,130px) monospace}#svPop .msg{font-size:clamp(20px,2.6vw,36px)}#svPop.siaran{background:#1E3A8A}#svPop.habis{background:#B91C1C}</style>');
+  const gambar=()=>{
+    if(cur&&Date.now()>cur.until)cur=null;
+    let p=MODE==='tv'?$('#tvPopup'):$('#svPop');
+    if(!p&&MODE!=='tv'){document.body.insertAdjacentHTML('beforeend','<div id="svPop"><div class="kick"></div><h2></h2><div class="cd"></div><div class="msg"></div></div>');p=$('#svPop');p.onclick=()=>{cur=null;diam();p.style.display='none'}}
+    if(!p)return;
+    if(!cur){if(MODE!=='tv')p.style.display='none';return}
+    const el=MODE==='tv'?['#tvPopKick','#tvPopTtl','#tvPopCd','#tvPopMsg'].map($):[...p.children];
+    if(MODE==='tv'){ytSetExpanded(false);p.className='tv-popup on '+(cur.merah?'habis':'siaran')}else{p.className=cur.merah?'habis':'siaran';p.style.display='flex'}
+    [cur.merah?'BATAS WAKTU HABIS':'INFO',cur.judul,cur.cd,cur.sub].forEach((t,i)=>el[i].textContent=t);
+  };
+  const tampil=(a,detik)=>{diam();tvSiaranPopup=tvSimPopup=null;cur=Object.assign({cd:a.merah?'00:00':'INFO',until:Date.now()+detik*1000},a);if(a.suara!==false)bicara(a.tts);gambar()};
+  const stop=()=>{cur=null;tvSiaranPopup=tvSimPopup=null;diam();if(MODE==='tv')$('#tvPopup')&&($('#tvPopup').className='tv-popup');gambar()};
+  const perintah=(jenis,sc)=>{
+    const [t,k,m,n]=String(jenis).split('|');
+    if(t==='uji'||t==='clear'){const id=n||k;if(id){if(nonce.has(id))return;nonce.add(id)}}
+    if(t==='clear')return stop();
+    if(t==='uji'&&EV[k+'|'+m]){const a=rakit(k+'|'+m);return tampil(a,a.merah?120:25)}
+    if(sc)tampil({judul:sc.judul,sub:sc.teks,tts:sc.suara_teks||sc.teks,cd:sc.plat||'INFO'},25);
+  };
+  const sinkron=()=>{
+    const sv=svisCfg();
+    try{const sc=JSON.parse(sv.siaran_cepat||'null');
+      if(sc&&sc.id&&String(sc.id)!==lastSc&&Date.now()+SO-sc.ts<90000){lastSc=String(sc.id);localStorage.setItem('svis_sc_'+MODE,lastSc);tvLastSiaranId=sc.id;sc.kind==='clear'&&!String(sc.jenis).startsWith('clear')?stop():perintah(sc.jenis,sc)}
+      if(sc&&sc.id)tvLastSiaranId=sc.id;
+      const rt=JSON.parse(sv.remote_test||'null');if(rt&&rt.id!==lastRt){lastRt=rt.id;if(Date.now()+SO-rt.ts<45000){cur=null;diam()}}
+    }catch(e){}
+  };
+  const lokalPesan=d=>{if(d&&d.jenis)perintah(d.jenis)};
+  if(window.BroadcastChannel)new BroadcastChannel('svis').onmessage=e=>lokalPesan(e.data);
+  else addEventListener('storage',e=>{if(e.key==='svis_cmd')lokalPesan(JSON.parse(e.newValue||'null'))});
+
+  const jadwal=()=>{
+    const now=sc2(jam()),kunci='svis_fire_'+tglTodayKey();let sudah=[];try{sudah=JSON.parse(localStorage.getItem(kunci+MODE)||'[]')}catch(e){}
+    const due=Object.keys(EV).filter(k=>{const e=EV[k];if(e.m<0&&e.s!==2)return false;
+      const t=jm('sesi'+e.s+'_'+e.f)||(e.s===2&&e.f==='tutup'?jm('jam_tutup'):'');if(!t)return false;
+      const d=now-(sc2(t)-e.m*60);return d>=0&&d<60&&!sudah.includes(k+t)}).sort((a,b)=>merah(EV[b])-merah(EV[a]));
+    if(!due.length)return;
+    due.forEach(k=>sudah.push(k+(jm('sesi'+EV[k].s+'_'+EV[k].f)||jm('jam_tutup'))));localStorage.setItem(kunci+MODE,JSON.stringify(sudah));
+    const a=rakit(due[0]);tampil(a,a.merah?300:60);
+  };
+  // Matikan pengulangan jadwal bawaan (sholat, endAfterSec 1200, tetap jalan)
+  const cocok=matchInterval15ThenEvery5;matchInterval15ThenEvery5=(d,akhir)=>akhir===1200?cocok(d,akhir):null;
+  const jaga=tvSpeakGuarded;tvSpeakGuarded=(...a)=>{if(!cur)jaga(...a)};
+  const tick0=tvClockTick;tvClockTick=()=>{tick0();gambar()};
+  const ref0=tvRefresh;tvRefresh=()=>{sinkron();ref0()};
+  setInterval(()=>{if(!D)return;sinkron();jadwal();gambar()},1000);
+}
+
+// ---------- ADMIN: editor teks & suara ----------
+const admin0=initAdmin;initAdmin=()=>{admin0();
+  const box=$('#p-st .sv-test-box');if(box)box.remove();
+  const c=conf();
+  $('#p-st').insertAdjacentHTML('afterbegin','<div class="card"><h3>📝 Teks Layar &amp; Narasi Suara</h3><div class="rw"><select id="tkEv">'+Object.keys(EV).map(k=>'<option value="'+k+'">'+EV[k].label+(merah(EV[k])?' (MERAH)':'')+'</option>').join('')+'</select><select id="tkLang">'+['id-ID','su-ID','ar-SA','en-US'].map(l=>'<option>'+l+'</option>').join('')+'</select><select id="tkVoice"></select></div>'+
+    [['judul','Judul layar'],['sub','Subjudul layar'],['tts','Teks yang disuarakan']].map(x=>'<p>'+x[1]+'<textarea id="tk_'+x[0]+'" rows="2" style="width:100%;font-size:18px"></textarea></p>').join('')+
+    '<div class="rw">'+['sesi','nama_sesi','jam_mulai','jam_selesai','menit_lagi'].map(v=>'<button class="n" data-var="{'+v+'}">{'+v+'}</button>').join('')+'</div><div class="rw"><label><input type="checkbox" id="tkOn"> Suara aktif untuk event ini</label><button class="n" id="tkPrev">🔊 Preview Suara</button><button class="y" id="tkSave">💾 Simpan teks</button><b id="tkMsg"></b></div></div>');
+  let k,fokus=$('#tk_tts');$('#tkLang').value=c.lang;
+  const voices=()=>{$('#tkVoice').innerHTML='<option value="">Suara otomatis</option>'+speechSynthesis.getVoices().map(v=>'<option value="'+esc(v.name)+'">'+esc(v.name+' ('+v.lang+')')+'</option>').join('');$('#tkVoice').value=c.voice};
+  if(window.speechSynthesis){voices();speechSynthesis.onvoiceschanged=voices}
+  const muat=()=>{k=$('#tkEv').value;const e=Object.assign({},EV[k],c.ev[k]);['judul','sub','tts'].forEach(f=>$('#tk_'+f).value=e[f]);$('#tkOn').checked=e.suara};
+  const catat=()=>{c.ev[k]={judul:$('#tk_judul').value,sub:$('#tk_sub').value,tts:$('#tk_tts').value,suara:$('#tkOn').checked};c.lang=$('#tkLang').value;c.voice=$('#tkVoice').value};
+  $('#tkEv').onchange=muat;muat();
+  ['judul','sub','tts'].forEach(f=>{$('#tk_'+f).onfocus=e=>fokus=e.target;$('#tk_'+f).oninput=catat});
+  $('#tkOn').onchange=$('#tkLang').onchange=$('#tkVoice').onchange=catat;
+  document.querySelectorAll('[data-var]').forEach(b=>b.onclick=()=>{fokus.setRangeText(b.dataset.var,fokus.selectionStart,fokus.selectionEnd,'end');fokus.focus();catat()});
+  $('#tkPrev').onclick=()=>{catat();bicara(rakit(k,c).tts,c)};
+  $('#tkSave').onclick=async()=>{catat();const json=JSON.stringify(c);localStorage.setItem('svis_teks',json);
+    const pl={aksi:'svis_save',teks_layar:json};
+    ['youtube_url','running_text','durasi_maks','jam_tutup','sesi1_buka','sesi1_tutup','sesi2_buka','sesi2_tutup','konsultasi_url','konsultasi_pin'].forEach(n=>pl[n]=svisCfg()[n]);
+    $('#tkMsg').textContent='Menyimpan…';const r=await kirim(pl);emit('svis',[0]);
+    $('#tkMsg').textContent=r&&r.svis&&r.svis.teks_layar===json?'✔ Tersimpan di server':'⚠ Hanya tersimpan di browser ini. Tambahkan kunci teks_layar di Apps Script.'};
+};
+
+// ---------- PANTAU: pusat pengujian ----------
+const pantau0=initPantau;initPantau=()=>{pantau0();
+  const tombol=(s,f)=>'<div class="sv-test-grid"><b style="min-width:130px">Sesi '+s+' '+f+'</b>'+Object.keys(EV).filter(k=>k.startsWith('sesi'+s+'_'+f)&&(EV[k].m>=0||s===2)).map(k=>'<button data-uji="'+k+'"'+(merah(EV[k])?' style="background:#991b1b"':'')+'>'+EV[k].label.split(' ').pop()+'</button>').join('')+'</div>';
+  $('#app').insertAdjacentHTML('afterbegin','<div class="card"><h3>🧪 Uji Jadwal 2 Sesi &amp; Alert Layar</h3><div class="sv-test-box">'+tombol(1,'buka')+tombol(1,'tutup')+tombol(2,'buka')+tombol(2,'tutup')+'</div><div class="rw"><select id="sqT"><option value="sesi1_buka">Sesi 1 Buka</option><option value="sesi1_tutup">Sesi 1 Tutup</option><option value="sesi2_buka">Sesi 2 Buka</option><option value="sesi2_tutup">Sesi 2 Tutup</option></select><label>Jeda (dtk) <input type="number" id="sqJ" value="10" min="6" style="width:90px"></label><button class="y" id="sqGo">▶ Test Urutan</button><button class="n" id="sqNo">Batalkan urutan</button><button class="n" id="sqStop" style="background:#991b1b">⏹ Stop / Reset Alert TV</button></div><div class="pt-term" id="ujiLog"></div></div>');
+  let run=0;
+  const kirimUji=async(t,k)=>{
+    const n=Date.now().toString(36),a=k?rakit(k):{judul:'',sub:'',tts:'',merah:false},jenis=k?'uji|'+k+'|'+n:'clear|'+n;
+    const row=document.createElement('div');row.className='pt-row';row.style.gridTemplateColumns='90px 1fr 130px 130px';
+    row.innerHTML=[jam(),k?EV[k].label:'Stop / Reset',!k?'Normal':a.merah?'Merah 00:00':'Biru INFO','Mengirim…'].map(x=>'<span>'+esc(x)+'</span>').join('');$('#ujiLog').prepend(row);
+    const msg={jenis:jenis,n:n};if(window.BroadcastChannel){const b=new BroadcastChannel('svis');b.postMessage(msg);b.close()}else localStorage.setItem('svis_cmd',JSON.stringify(msg));
+    const r=await kirim({aksi:'siaran_cepat',jenis:jenis,judul:a.judul,teks:a.sub,suara_teks:a.tts,plat:'',kind:k?(a.merah?'habis':'siaran'):'clear',cd:a.merah?'00:00':'INFO'});
+    emit('siaran_cepat',[0],jenis);row.lastChild.textContent=r&&r.status==='OK'?'✔ Terkirim':'⚠ Gagal / antre';
+  };
+  document.querySelectorAll('[data-uji]').forEach(b=>b.onclick=()=>{run++;kirimUji(0,b.dataset.uji)});
+  $('#sqGo').onclick=async()=>{const me=++run,s=$('#sqT').value,j=Math.max(6,+$('#sqJ').value||10);
+    for(const m of [15,10,5,0,-5]){if(me!==run)return;if(!EV[s+'|'+m])continue;await kirimUji(0,s+'|'+m);await zz(j*1000)}};
+  $('#sqNo').onclick=()=>run++;
+  $('#sqStop').onclick=()=>{run++;kirimUji(0,'')};
+};
+})();
+
 // ===== STARTUP =====
 if(PIN){$('#lg').style.display='none';mulai()}else login();
 </script></body></html>
