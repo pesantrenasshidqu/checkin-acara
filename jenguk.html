@@ -52,6 +52,29 @@ input[type=checkbox],input[type=radio]{width:26px;height:26px}
 .sv-fld label{display:block;font-size:14px;color:#93c5fd;margin-bottom:5px;font-weight:700;letter-spacing:.04em}
 .sv-fld input{width:100%;font-size:18px;padding:12px;border-radius:10px;border:0;color:#111}
 
+/* ===== MULTI-SESI ADMIN PANEL ===== */
+.sesi-wrap{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.sesi-card{background:#0f172a;border:2px solid #334155;border-left:6px solid #fbbf24;border-radius:14px;padding:14px}
+.sesi-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.sesi-head-left{display:flex;gap:10px;align-items:center;flex:1;min-width:220px}
+.sesi-num{background:#fbbf24;color:#0f172a;font-weight:900;font-size:13px;padding:6px 10px;border-radius:8px;white-space:nowrap}
+.sesi-nama-in{flex:1;min-width:160px;font-size:19px;font-weight:800;padding:10px 12px;border-radius:10px;border:0;color:#111}
+.sesi-del{flex:none;background:#991b1b;color:#fff;font-size:15px;padding:10px 14px;min-height:44px;border-radius:10px}
+.sesi-times{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.sesi-times label{display:block;font-size:13px;color:#fde68a;font-weight:700;margin-bottom:4px}
+.sesi-times input[type=time]{width:100%;font-size:18px;padding:10px 12px;border-radius:10px;border:0;color:#111}
+.sesi-kls-ttl{font-size:13px;font-weight:800;color:#93c5fd;margin-bottom:8px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.sesi-kls-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.card label.sesi-kls-item{display:flex;align-items:center;gap:8px;background:#1e293b;border:1px solid #334155;border-radius:10px;padding:8px 10px;font-size:15px;font-weight:600;cursor:pointer;color:#f8fafc}
+.card label.sesi-kls-item.picked{background:#064e3b;border-color:#10b981;color:#ecfdf5}
+.card label.sesi-kls-item.locked{opacity:.48;cursor:not-allowed;background:#111827}
+.sesi-kls-item input[type=checkbox]{width:20px;height:20px;flex:none;margin:0}
+.sesi-kls-meta{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.sesi-kls-meta small{font-size:11px;opacity:.85;color:#cbd5e1}
+.sesi-badge{display:inline-block;background:#f59e0b33;color:#fde68a;border:1px solid #fbbf2466;padding:2px 7px;border-radius:999px;font-size:12px;font-weight:800;margin-left:6px;vertical-align:middle}
+.sesi-status{margin-top:12px;padding:12px 14px;border-radius:12px;background:#050a18;border:1px solid #334155;font-size:15px;font-weight:700;line-height:1.45}
+.sesi-unmap{margin-top:12px;padding:10px 14px;border-radius:10px;background:#451a0366;border:1px solid #f59e0b88;color:#fde68a;font-size:14px}
+
 /* ===== SVIS TV WIDESCREEN (1920x1080 / 100vw x 100vh) ===== */
 body.tv-mode{background:#0B132B;color:#F8FAFC;overflow:hidden;height:100vh;width:100vw}
 body.tv-mode #bg,body.tv-mode #vid,body.tv-mode #shade,body.tv-mode header,body.tv-mode #snd{display:none!important}
@@ -227,7 +250,9 @@ const SVIS_DEF={
   konsultasi_url:DEFAULT_KONSULTASI_API,
   konsultasi_pin:'',
   remote_test:'',
-  siaran_cepat:''
+  siaran_cepat:'',
+  teks_layar:'',
+  sesi_config:'[]'
 };
 const svisCfg=()=>Object.assign({},SVIS_DEF,(D&&D.svis)||{});
 $('#ttl').textContent=({call:'Panggil Santri',cis:'Check-in Santri (Keluar)',cos:'Check-out Santri (Kembali)',admin:'Admin Penjengukan',cek:'Pemeriksaan Sistem',tv:'SVIS TV',pantau:'Diagnostik & Monitoring Server'}[MODE]||'Check-in Wali Santri')+(LOKET?' · Counter '+LOKET:'');
@@ -248,10 +273,11 @@ function logNet(ok,src,aksi,ms,detail){if(ok)NET_OK++;else{NET_FAIL++;NET_ERRS.u
 // ===== DATA =====
 const q=p=>fetch(API+'?'+new URLSearchParams(Object.assign({pin:PIN,client:MODE.toUpperCase()},p))).then(async r=>{if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();logNet(true,MODE.toUpperCase(),p.action||'get',j.execution_ms||0,'');return j}).catch(e=>{logNet(false,MODE.toUpperCase(),p.action||'get',0,e.message);throw e});
 function simpan(r){if(r.ts)SO=r.ts-Date.now();if(r.cfg&&D)D.cfg=r.cfg;if(r.svis&&D)D.svis=r.svis;if(r.txlog)TXLOG=r.txlog;
+  if(r.st&&D)D.st=r.st;
   if(r.dn){D=D||{st:[],dn:{}};D.dn=r.dn;D.v=r.v;ver=r.v;try{localStorage.setItem('dataJ',JSON.stringify(D))}catch(e){}}}
 const dn=()=>{const m=Object.assign({},D.dn),T=Date.now(),E=['',0,0,0,''];for(const r in peers){const p=peers[r];if(T-p.t>20000){delete peers[r];continue}const b=m[r]||E;m[r]=[0,1,2,3,4].map(i=>b[i]||p.v[i])}
   for(const r in lokal){const b=m[r]||E,l=lokal[r];m[r]=[0,1,2,3,4].map(i=>l[i]||b[i])}return m};
-function rows(){const m=dn();return D.st.map(a=>{const d=m[a[0]]||['',0,0,0,''];return{r:a[0],nama:a[1],ayah:a[2],ibu:a[3],alamat:a[4],kelas:a[5],no:a[6]!==undefined?a[6]:a[0]-2,rombongan:a[7]||'',kodeQr:a[8]||'',datang:d[0],keluar:d[1],panggil:d[2],masuk:d[3],batas:d[4]}})}
+function rows(){const m=dn();return D.st.map(a=>{const d=m[a[0]]||['',0,0,0,''];return{r:a[0],nama:a[1],ayah:a[2],ibu:a[3],alamat:a[4],kelas:a[5],no:a[6]!==undefined?a[6]:a[0]-2,rombongan:a[7]||'',kodeQr:a[8]||'',sesi:a[9]||'',datang:d[0],keluar:d[1],panggil:d[2],masuk:d[3],batas:d[4]}})}
 const wali=r=>r.ayah||r.ibu||'(tanpa nama wali)',gkey=r=>((r.ayah||r.ibu)?wali(r)+'|'+r.alamat:'#'+r.r).toLowerCase();
 let AN=[];try{AN=JSON.parse(localStorage.getItem('antrianJ')||'[]')}catch(e){}const simAn=()=>{try{localStorage.setItem('antrianJ',JSON.stringify(AN))}catch(e){}};
 const FLY=new Set(),zz=ms=>new Promise(z=>setTimeout(z,ms));
@@ -304,11 +330,11 @@ let cur=[],hit=[],sel=0,HT;
 function initCiws(){$('#app').innerHTML='<input type="search" id="q" placeholder="Ketik nama ayah / ibu / santri…" autocomplete="off" autofocus><div id="res"></div>';$('#q').oninput=()=>{sel=0;tutupHasil();cari()};
   $('#q').onkeydown=e=>{if(e.key==='ArrowDown'){sel=Math.min(sel+1,hit.length-1);cari(1);e.preventDefault()}else if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);cari(1);e.preventDefault()}else if(e.key==='Enter'&&hit[sel])buka(hit[sel])};
   $('#res').onclick=e=>{const it=e.target.closest('.item');if(it)buka(hit[+it.dataset.i])}}
-function cari(keep){const t=($('#q')||{}).value;if(t===undefined)return;const s=t.trim().toLowerCase(),el=$('#res');if(s.length<2){hit=[];el.innerHTML='';return}
+function cari(){const t=($('#q')||{}).value;if(t===undefined)return;const s=t.trim().toLowerCase(),el=$('#res');if(s.length<2){hit=[];el.innerHTML='';return}
   const g={};rows().filter(r=>(r.ayah+' '+r.ibu+' '+r.nama).toLowerCase().includes(s)).forEach(r=>(g[gkey(r)]=g[gkey(r)]||[]).push(r));
-  hit=Object.values(g).slice(0,40);el.innerHTML=hit.map((a,i)=>'<div class="item'+(i===sel?' on':'')+'" data-i="'+i+'"><b>'+esc(wali(a[0]))+'</b> — '+esc(kota(a[0].alamat))+'<div class="sub">Anak: '+a.map(x=>esc(x.nama)+' ('+esc(x.kelas)+')'+(x.datang?' ✔':'')).join(', ')+'</div></div>').join('')||'<div class="item">Tidak ditemukan</div>'}
+  hit=Object.values(g).slice(0,40);el.innerHTML=hit.map((a,i)=>'<div class="item'+(i===sel?' on':'')+'" data-i="'+i+'"><b>'+esc(wali(a[0]))+'</b> — '+esc(kota(a[0].alamat))+'<div class="sub">Anak: '+a.map(x=>esc(x.nama)+' ('+esc(x.kelas)+(x.sesi?' · '+esc(x.sesi):'')+')'+(x.datang?' ✔':'')).join(', ')+'</div></div>').join('')||'<div class="item">Tidak ditemukan</div>'}
 function buka(a){cur=a;$('#mt').textContent=wali(a[0])+' — '+kota(a[0].alamat);
-  $('#ml').innerHTML=a.map((r,i)=>'<label style="display:block;font-size:18px;margin:6px 0"><input type="checkbox" data-i="'+i+'" '+(r.datang?'disabled':'checked')+'> '+esc(r.nama)+' ('+esc(r.kelas)+')'+(r.datang?' — sudah masuk '+esc(r.datang):'')+'</label>').join('');
+  $('#ml').innerHTML=a.map((r,i)=>'<label style="display:block;font-size:18px;margin:6px 0"><input type="checkbox" data-i="'+i+'" '+(r.datang?'disabled':'checked')+'> '+esc(r.nama)+' ('+esc(r.kelas)+(r.sesi?' · '+esc(r.sesi):'')+')'+(r.datang?' — sudah masuk '+esc(r.datang):'')+'</label>').join('');
   $('#md').style.display='flex';$('#yes').focus()}
 $('#no').onclick=()=>{$('#md').style.display='none';$('#q')&&$('#q').focus()};
 $('#yes').onclick=()=>{const s=[...document.querySelectorAll('#ml input:checked')].map(c=>cur[+c.dataset.i]);$('#md').style.display='none';
@@ -338,14 +364,14 @@ function initCis(){
   const sc=$('#sc'),q2=$('#q2');sc.focus();
   sc.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const k=sc.value.trim();sc.value='';if(k)scan(k)}};
   setInterval(()=>{const a=document.activeElement;if(a!==q2&&a.id!=='pin'&&$('#lg').style.display!=='flex')sc.focus()},400);
-  q2.oninput=()=>{const s=q2.value.trim().toLowerCase(),el=$('#res');if(s.length<2){el.innerHTML='';return}hit=rows().filter(r=>r.nama.toLowerCase().includes(s)).slice(0,8);el.innerHTML=hit.map((r,i)=>'<div class="item" data-i="'+i+'"><b>'+esc(r.nama)+'</b> — '+esc(r.kelas)+'</div>').join('')||'<div class="item">Tidak ditemukan</div>'};
+  q2.oninput=()=>{const s=q2.value.trim().toLowerCase(),el=$('#res');if(s.length<2){el.innerHTML='';return}hit=rows().filter(r=>r.nama.toLowerCase().includes(s)).slice(0,8);el.innerHTML=hit.map((r,i)=>'<div class="item" data-i="'+i+'"><b>'+esc(r.nama)+'</b> — '+esc(r.kelas)+(r.sesi?' · '+esc(r.sesi):'')+'</div>').join('')||'<div class="item">Tidak ditemukan</div>'};
   $('#res').onclick=e=>{const it=e.target.closest('.item');if(it&&hit[+it.dataset.i]){(MODE==='cos'?hasilCos:hasilRow)(hit[+it.dataset.i]);q2.value='';$('#res').innerHTML='';sc.focus()}}}
 function scan(k){const t=Date.now();if(k===lastK&&t-lastT<2000)return;lastK=k;lastT=t;
   const n=parseInt(k,10),r=isNaN(n)?null:rows().find(x=>Number(x.no)===n);
   if(!r){sErr();return tampilHasil('bad','BARCODE TIDAK DIKENAL','Isi: '+esc(k))}
   ;(MODE==='cos'?hasilCos:hasilRow)(r)}
 function hasilRow(r){
-  const info=esc(r.nama)+'<div class="sub" style="color:#fff">'+esc(r.kelas)+' · bin '+esc(wali(r))+' · '+esc(kota(r.alamat))+'</div>';
+  const info=esc(r.nama)+'<div class="sub" style="color:#fff">'+esc(r.kelas)+(r.sesi?' · '+esc(r.sesi):'')+' · bin '+esc(wali(r))+' · '+esc(kota(r.alamat))+'</div>';
   if(r.keluar){sWarn();return tampilHasil(true,'⚠ SUDAH KELUAR jam '+r.keluar,info)}
   if(r.datang)return silakan(r,0,info);
   sErr();tunggu=true;
@@ -359,11 +385,11 @@ const sc2=s=>{const p=String(s||'0').split(':');return(+p[0])*3600+(+p[1]||0)*60
 const fd=t=>{t=Math.max(0,Math.round(t));return t<60?t+' dtk':t<3600?Math.floor(t/60)+' mnt '+String(t%60).padStart(2,'0')+' dtk':Math.floor(t/3600)+' j '+Math.floor(t%3600/60)+' mnt'};
 const BT=()=>(D&&D.cfg&&D.cfg.batas)||'15:00:00',flap=s=>'<span class="fl">'+String(s).split('').map(c=>'<i>'+esc(c)+'</i>').join('')+'</span>';
 function hasilCos(r){
-  const info=esc(r.nama)+'<div class="sub" style="color:#fff">'+esc(r.kelas)+' · bin '+esc(wali(r))+' · '+esc(kota(r.alamat))+'</div>';
+  const info=esc(r.nama)+'<div class="sub" style="color:#fff">'+esc(r.kelas)+(r.sesi?' · '+esc(r.sesi):'')+' · bin '+esc(wali(r))+' · '+esc(kota(r.alamat))+'</div>';
   if(r.masuk){sWarn();return tampilHasil(true,'⚠ SUDAH KEMBALI jam '+r.masuk,info)}
   if(!r.keluar){sErr();return tampilHasil('bad','BELUM TERCATAT KELUAR',info+'<div class="sub" style="color:#fff">Santri ini belum check-in keluar.</div>')}
   const t=jam(),bt=r.batas||BT(),tl=sc2(t)-sc2(bt),dur=(sc2(t)-sc2(r.keluar)+86400)%86400;
-  lokal[r.r]=[r.datang,r.keluar,r.panggil,t];emit('kembali',[r.r],t);
+  lokal[r.r]=[r.datang,r.keluar,r.panggil,t,r.batas||''];emit('kembali',[r.r],t);
   const det='<div class="sub" style="color:#fff">Keluar '+esc(r.keluar)+' · Masuk '+t+' · Batas '+esc(bt)+' · Di luar '+fd(dur)+'</div>';
   if(tl>0){sWarn();tampilHasil('bad','⏰ TERLAMBAT '+fd(tl),info+det)}else{sOk();tampilHasil(false,'✔ TEPAT WAKTU',info+det)}
   kirim({aksi:'kembali',rows:[r.r],tj:t}).then(x=>{if(x&&x.status==='OK'&&(x.sudah.length||x.tolak.length)){sWarn();$('#st').textContent='ℹ Sudah tercatat / ditolak oleh server'}})}
@@ -445,8 +471,38 @@ function ttsNext(){
   }catch(e){fin()}
 }
 
-// ===== MODE ADMIN (PENGATURAN SVIS TV + JADWAL 2 SESI + SIARAN CEPAT + TOMBOL TEST) =====
+// ===== HELPER MULTI-SESI (ADMIN) =====
+const normKls=v=>String(v||'').trim().toUpperCase().replace(/\s+/g,' ');
+function parseSesiCfg(raw){
+  try{
+    const arr=typeof raw==='string'?JSON.parse(raw||'[]'):raw;
+    if(!Array.isArray(arr))return[];
+    return arr.map((s,i)=>({
+      id:parseInt(s&&s.id,10)||(i+1),
+      nama:String((s&&s.nama)||('Sesi '+String(i+1).padStart(2,'0'))).trim(),
+      kelas:Array.isArray(s&&s.kelas)?s.kelas.map(k=>String(k||'').trim()).filter(Boolean):[],
+      jam_mulai:String((s&&s.jam_mulai)||'08:00').slice(0,5),
+      batas_keluar:String((s&&s.batas_keluar)||'11:30').slice(0,5),
+      batas_masuk:String((s&&s.batas_masuk)||'12:00').slice(0,5)
+    }));
+  }catch(e){return[]}
+}
+function kelasUnikDataPusat(){
+  const map={};
+  ((D&&D.st)||[]).forEach(a=>{
+    const raw=String(a[5]||'').trim();
+    const key=normKls(raw);
+    if(!key)return;
+    if(!map[key])map[key]={nama:raw,norm:key,count:0};
+    map[key].count++;
+  });
+  return Object.values(map).sort((a,b)=>a.nama.localeCompare(b.nama,'id'));
+}
+
+// ===== MODE ADMIN (MULTI-SESI + PENGATURAN SVIS TV + SIARAN CEPAT) =====
 let cntA=0,aTab='rt',fS='all',fK='',fQ='',cek={},aksiA='keluar',logA=[],pendA={},tmA=null,lastA='',lastAT=0,tk=0;
+let sesiDraft=[],sesiLoaded=false,sesiDirty=false;
+
 function adminRefresh(){if(!$('#p-rt'))return;renderRT();const a=document.activeElement;if(!(a&&a.closest&&a.closest('#p-st')))renderST()}
 function initAdmin(){
   $('#app').style.maxWidth='1400px';document.body.classList.add('adm');
@@ -467,9 +523,9 @@ function renderRT(){
   window._ot=R.filter(r=>r.keluar&&!r.masuk).map(r=>sc2(r.batas||b0));window._kb=R.filter(r=>r.masuk).length;
   const L=R.filter(r=>(!fK||r.kelas===fK)&&(!fQ||r.nama.toLowerCase().includes(fQ)));let th,h;
   if(fS==='back'){th='<tr><th>Nama</th><th>Kelas</th><th>Keluar</th><th>Masuk</th><th>Di luar</th><th>Hasil</th></tr>';
-    h=L.filter(r=>r.masuk).sort((a,b)=>sc2(b.masuk)-sc2(a.masuk)).map(r=>{const tl=sc2(r.masuk)-sc2(r.batas||b0);return '<tr class="'+(tl>0?'rd':'gr')+'"><td>'+esc(r.nama)+'</td><td>'+esc(r.kelas)+'</td><td>'+flap(r.keluar||'-')+'</td><td>'+flap(r.masuk)+'</td><td>'+(r.keluar?fd((sc2(r.masuk)-sc2(r.keluar)+86400)%86400):'-')+'</td><td class="stt">'+(tl>0?'TELAT '+fd(tl):'TEPAT WAKTU')+'</td></tr>'}).join('')}
+    h=L.filter(r=>r.masuk).sort((a,b)=>sc2(b.masuk)-sc2(a.masuk)).map(r=>{const tl=sc2(r.masuk)-sc2(r.batas||b0);return '<tr class="'+(tl>0?'rd':'gr')+'"><td>'+esc(r.nama)+'</td><td>'+esc(r.kelas)+(r.sesi?'<span class="sesi-badge">'+esc(r.sesi)+'</span>':'')+'</td><td>'+flap(r.keluar||'-')+'</td><td>'+flap(r.masuk)+'</td><td>'+(r.keluar?fd((sc2(r.masuk)-sc2(r.keluar)+86400)%86400):'-')+'</td><td class="stt">'+(tl>0?'TELAT '+fd(tl):'TEPAT WAKTU')+'</td></tr>'}).join('')}
   else{th='<tr><th>Nama</th><th>Kelas</th><th>Asal</th><th>Keluar</th><th>Batas</th><th>Status</th></tr>';
-    h=L.filter(r=>r.keluar&&!r.masuk).filter(r=>{const d=n-sc2(r.batas||b0);return fS==='all'||(fS==='late'?d>0:d<=0)}).sort((a,b)=>sc2(a.batas||b0)-sc2(b.batas||b0)||sc2(a.keluar)-sc2(b.keluar)).map(r=>{const bt=r.batas||b0;return '<tr data-b="'+sc2(bt)+'"><td>'+esc(r.nama)+'</td><td>'+esc(r.kelas)+'</td><td>'+esc(kota(r.alamat))+'</td><td>'+flap(r.keluar)+'</td><td>'+flap(bt)+(r.batas?' ★':'')+'</td><td class="stt"></td></tr>'}).join('')}
+    h=L.filter(r=>r.keluar&&!r.masuk).filter(r=>{const d=n-sc2(r.batas||b0);return fS==='all'||(fS==='late'?d>0:d<=0)}).sort((a,b)=>sc2(a.batas||b0)-sc2(b.batas||b0)||sc2(a.keluar)-sc2(b.keluar)).map(r=>{const bt=r.batas||b0;return '<tr data-b="'+sc2(bt)+'"><td>'+esc(r.nama)+'</td><td>'+esc(r.kelas)+(r.sesi?'<span class="sesi-badge">'+esc(r.sesi)+'</span>':'')+'</td><td>'+esc(kota(r.alamat))+'</td><td>'+flap(r.keluar)+'</td><td>'+flap(bt)+(r.batas?' ★':'')+'</td><td class="stt"></td></tr>'}).join('')}
   $('#th').innerHTML=th;$('#tbR').innerHTML=h||'<tr><td colspan="6" style="text-align:center;opacity:.6;padding:24px">Tidak ada data</td></tr>';tick()}
 function tick(){if(!D||!$('#tbR'))return;const n=sc2(jam());let tl=0,ok=0;
   document.querySelectorAll('#tbR tr[data-b]').forEach(tr=>{const d=n-(+tr.dataset.b);tr.className=d>0?'rd':'gr';tr.querySelector('.stt').textContent=d>0?'TELAT '+fd(d):'SISA '+fd(-d)});
@@ -477,9 +533,104 @@ function tick(){if(!D||!$('#tbR'))return;const n=sc2(jam());let tl=0,ok=0;
   $('#n-lr').textContent=tl+ok;$('#n-tl').textContent=tl;$('#n-ok').textContent=ok;$('#n-kb').textContent=window._kb||0;$('#clk').textContent='🕒 '+jam()+' WIB';
   if((fS==='late'||fS==='ok')&&++tk%10===0)renderRT()}
 const hitST=()=>{const q=($('#sq').value||'').trim().toLowerCase(),k=$('#sk').value;return D.st.filter(a=>(!k||a[5]===k)&&(!q||a[1].toLowerCase().includes(q)))};
+
+// ===== RENDER EDITOR MULTI-SESI =====
+function renderSesiEditor(){
+  const wrap=$('#sesiList'),unmapEl=$('#sesiUnmap');
+  if(!wrap)return;
+  const klsAll=kelasUnikDataPusat();
+  const klsOwner={};
+  sesiDraft.forEach((s,idx)=>{
+    (s.kelas||[]).forEach(k=>{
+      const key=normKls(k);
+      if(key&&!(key in klsOwner))klsOwner[key]={idx:idx,nama:s.nama||('Sesi '+(idx+1))};
+    });
+  });
+
+  if(!sesiDraft.length){
+    wrap.innerHTML='<div style="padding:18px;border:2px dashed #475569;border-radius:12px;text-align:center;color:#cbd5e1">Belum ada sesi dikonfigurasi. Klik <b>+ Tambah Sesi</b> atau <b>⚡ Template 2 Sesi</b> untuk mulai.</div>';
+  }else{
+    wrap.innerHTML=sesiDraft.map((s,idx)=>{
+      const pickedSet=new Set((s.kelas||[]).map(normKls));
+      const totalSantri=klsAll.reduce((acc,k)=>acc+(pickedSet.has(k.norm)?k.count:0),0);
+      const klsHtml=klsAll.length
+        ?klsAll.map(k=>{
+          const owner=klsOwner[k.norm];
+          const isMine=owner&&owner.idx===idx;
+          const isOther=owner&&owner.idx!==idx;
+          const cls='sesi-kls-item'+(isMine?' picked':'')+(isOther?' locked':'');
+          return '<label class="'+cls+'">'+
+            '<input type="checkbox" data-si="'+idx+'" data-kls="'+esc(k.nama)+'"'+(isMine?' checked':'')+(isOther?' disabled':'')+'>'+
+            '<span class="sesi-kls-meta"><span>'+esc(k.nama)+' ('+k.count+')</span>'+
+            (isOther?'<small>Sudah di '+esc(owner.nama)+'</small>':'')+
+            '</span></label>';
+        }).join('')
+        :'<div style="opacity:.7;font-size:14px">Daftar kelas belum tersedia (tunggu data Data Pusat selesai dimuat).</div>';
+
+      return '<div class="sesi-card" data-si="'+idx+'">'+
+        '<div class="sesi-head">'+
+          '<div class="sesi-head-left">'+
+            '<span class="sesi-num">#'+(idx+1)+'</span>'+
+            '<input type="text" class="sesi-nama-in" data-field="nama" data-si="'+idx+'" value="'+esc(s.nama)+'" placeholder="Nama sesi (mis. Sesi 01)">'+
+          '</div>'+
+          '<button type="button" class="sesi-del" data-del="'+idx+'">🗑 Hapus Sesi</button>'+
+        '</div>'+
+        '<div class="sesi-times">'+
+          '<div><label>Jam Mulai Sesi (WIB)</label><input type="time" data-field="jam_mulai" data-si="'+idx+'" value="'+esc(s.jam_mulai)+'"></div>'+
+          '<div><label>Batas Waktu Keluar (WIB)</label><input type="time" data-field="batas_keluar" data-si="'+idx+'" value="'+esc(s.batas_keluar)+'"></div>'+
+          '<div><label>Batas Waktu Kembali / Masuk (WIB)</label><input type="time" data-field="batas_masuk" data-si="'+idx+'" value="'+esc(s.batas_masuk)+'"></div>'+
+        '</div>'+
+        '<div class="sesi-kls-ttl">'+
+          '<span>PILIH KELAS UNTUK '+esc(s.nama||('SESI '+(idx+1)))+' ('+(s.kelas||[]).length+' kelas · '+totalSantri+' santri)</span>'+
+          '<small style="color:#94a3b8">1 kelas hanya bisa masuk 1 sesi</small>'+
+        '</div>'+
+        '<div class="sesi-kls-grid">'+klsHtml+'</div>'+
+      '</div>';
+    }).join('');
+  }
+
+  if(unmapEl){
+    const unmapped=klsAll.filter(k=>!(k.norm in klsOwner));
+    if(unmapped.length){
+      unmapEl.style.display='block';
+      unmapEl.style.borderColor='#f59e0b88';unmapEl.style.background='#451a0366';unmapEl.style.color='#fde68a';
+      unmapEl.innerHTML='⚠ <b>'+unmapped.length+' kelas belum masuk sesi:</b> '+unmapped.map(k=>esc(k.nama)+' ('+k.count+')').join(', ');
+    }else if(klsAll.length){
+      unmapEl.style.display='block';
+      unmapEl.style.borderColor='#10b98188';unmapEl.style.background='#064e3b66';unmapEl.style.color='#a7f3d0';
+      unmapEl.innerHTML='✔ Semua '+klsAll.length+' kelas dari Data Pusat sudah terpetakan ke sesi.';
+    }else{
+      unmapEl.style.display='none';
+    }
+  }
+}
+
+function setSesiStatus(color,html){
+  const el=$('#sesiStatus');
+  if(!el)return;
+  el.style.color=color;
+  el.innerHTML=html;
+}
+
 function bangunST(){
   const pre=f=>'<div class="pre">'+['14:00:00','15:00:00','16:00:00','17:00:00','18:00:00'].map(t=>'<button data-for="'+f+'" data-t="'+t+'">'+t.slice(0,5)+'</button>').join('')+'</div>';
   $('#p-st').innerHTML=
+  '<div class="card" id="sesiPanel" style="border:2px solid #fbbf24">'+
+    '<h3>🗓️ Pengaturan Sesi &amp; Kelas (Multi-Sesi)</h3>'+
+    '<small>Tersimpan sebagai JSON <code>sesi_config</code> di <code>Config_SVIS</code>. Saat disimpan, otomatis mengisi kolom <b>Z (SESI)</b> dan kolom <b>V (BATAS KEMBALI KHUSUS)</b> di <code>Data Pusat</code> secara batch (fallback tetap memakai sel default <code>P4</code> jika kolom V kosong).</small>'+
+    '<div class="rw">'+
+      '<button type="button" class="y" id="sesiAdd" style="background:#0284c7">＋ Tambah Sesi</button>'+
+      '<button type="button" class="n" id="sesiTpl" style="background:#475569">⚡ Template 2 Sesi</button>'+
+      '<button type="button" class="n" id="sesiReload" style="background:#334155">↻ Muat Ulang</button>'+
+    '</div>'+
+    '<div class="sesi-wrap" id="sesiList"></div>'+
+    '<div class="sesi-unmap" id="sesiUnmap" style="display:none"></div>'+
+    '<div class="rw">'+
+      '<button type="button" class="y" id="sesiSave" style="background:#16a34a">💾 Simpan &amp; Sinkronkan ke Sheets</button>'+
+    '</div>'+
+    '<div class="sesi-status" id="sesiStatus" style="color:#94a3b8">Status: menunggu perubahan…</div>'+
+  '</div>'+
+
   '<div class="card" style="border:2px solid #10b981"><h3>📺 Pengaturan Layar SVIS TV (Config_SVIS)</h3><small>Tersimpan langsung ke sheet Config_SVIS dan diterapkan otomatis ke layar TV widescreen (jadwal buka &amp; tutup 2 sesi).</small>'+
   '<div class="sv-grid">'+
   '<div class="sv-fld"><label>Jam Buka Sesi 1: Halaqoh (WIB, kosongkan jika off)</label><input type="time" id="svS1" value="08:00"></div>'+
@@ -526,8 +677,150 @@ function bangunST(){
   '</div>'+
   '<div id="svBrMsg" style="margin-top:10px;font-weight:700;color:#34d399"></div></div>'+
 
-  '<div class="card"><h3>⏰ Batas kembali default</h3><small>Berlaku untuk semua santri, kecuali yang diberi batas khusus.</small><div class="rw"><input type="time" step="1" id="bdef">'+pre('bdef')+'<button class="y" id="bdefB">Simpan default</button></div></div>'+
-  '<div class="card"><h3>👤 Batas khusus per santri</h3><small>Tanda ★ berarti bukan default. Cari santri, ubah jamnya, tekan Set. Atau centang beberapa santri lalu terapkan sekaligus.</small><div class="rw"><input type="search" id="sq" placeholder="🔍 Cari nama santri…" style="flex:1;min-width:220px"><select id="sk"></select></div><div class="rw"><label><input type="checkbox" id="sall"> Centang semua hasil</label><input type="time" step="1" id="bblk" value="16:00:00">'+pre('bblk')+'</div><div class="rw"><button class="y" id="bAp">✔ Terapkan ke yang dicentang</button><button class="n" id="bRs">↺ Kembalikan ke default</button><span id="nc"></span></div><div class="bd" style="max-height:60vh;overflow:auto;margin-top:14px"><table><thead><tr><th></th><th>Nama</th><th>Kelas</th><th>Batas</th><th>Ubah</th></tr></thead><tbody id="tbS"></tbody></table></div></div>';
+  '<div class="card"><h3>⏰ Batas kembali default</h3><small>Berlaku untuk semua santri, kecuali yang diberi batas khusus (kolom V / hasil sinkronisasi sesi).</small><div class="rw"><input type="time" step="1" id="bdef">'+pre('bdef')+'<button class="y" id="bdefB">Simpan default</button></div></div>'+
+  '<div class="card"><h3>👤 Batas khusus per santri</h3><small>Tanda ★ berarti bukan default (kolom V terisi). Cari santri, ubah jamnya, tekan Set. Atau centang beberapa santri lalu terapkan sekaligus.</small><div class="rw"><input type="search" id="sq" placeholder="🔍 Cari nama santri…" style="flex:1;min-width:220px"><select id="sk"></select></div><div class="rw"><label><input type="checkbox" id="sall"> Centang semua hasil</label><input type="time" step="1" id="bblk" value="16:00:00">'+pre('bblk')+'</div><div class="rw"><button class="y" id="bAp">✔ Terapkan ke yang dicentang</button><button class="n" id="bRs">↺ Kembalikan ke default</button><span id="nc"></span></div><div class="bd" style="max-height:60vh;overflow:auto;margin-top:14px"><table><thead><tr><th></th><th>Nama</th><th>Kelas</th><th>Batas</th><th>Ubah</th></tr></thead><tbody id="tbS"></tbody></table></div></div>';
+
+  const sl=$('#sesiList');
+  sl.oninput=e=>{
+    const el=e.target;
+    const si=parseInt(el.dataset.si,10);
+    if(isNaN(si)||!sesiDraft[si])return;
+    const f=el.dataset.field;
+    if(f){
+      sesiDraft[si][f]=el.value;
+      sesiDirty=true;
+      setSesiStatus('#fbbf24','Ada perubahan belum disimpan. Klik <b>Simpan &amp; Sinkronkan ke Sheets</b>.');
+    }
+  };
+  sl.onchange=e=>{
+    const el=e.target;
+    if(el.type==='checkbox'){
+      const si=parseInt(el.dataset.si,10);
+      const kls=el.dataset.kls;
+      if(isNaN(si)||!sesiDraft[si]||!kls)return;
+      const kKey=normKls(kls);
+      if(el.checked){
+        const bentrok=sesiDraft.find((s,i)=>i!==si&&(s.kelas||[]).some(x=>normKls(x)===kKey));
+        if(bentrok){el.checked=false;return alert('Kelas "'+kls+'" sudah dipakai di "'+bentrok.nama+'".')}
+        if(!sesiDraft[si].kelas.some(x=>normKls(x)===kKey))sesiDraft[si].kelas.push(kls);
+      }else{
+        sesiDraft[si].kelas=sesiDraft[si].kelas.filter(x=>normKls(x)!==kKey);
+      }
+      sesiDirty=true;
+      renderSesiEditor();
+      setSesiStatus('#fbbf24','Ada perubahan belum disimpan. Klik <b>Simpan &amp; Sinkronkan ke Sheets</b>.');
+    }
+  };
+  sl.onclick=e=>{
+    const btn=e.target.closest('[data-del]');
+    if(!btn)return;
+    const si=parseInt(btn.dataset.del,10);
+    if(isNaN(si)||!sesiDraft[si])return;
+    if(!confirm('Hapus "'+sesiDraft[si].nama+'" dari daftar sesi?'))return;
+    sesiDraft.splice(si,1);
+    sesiDirty=true;
+    renderSesiEditor();
+    setSesiStatus('#fbbf24','Sesi dihapus dari draft. Klik <b>Simpan &amp; Sinkronkan ke Sheets</b> untuk menerapkan ke Google Sheets.');
+  };
+
+  $('#sesiAdd').onclick=()=>{
+    const nextId=sesiDraft.reduce((mx,s)=>Math.max(mx,parseInt(s.id,10)||0),0)+1;
+    const nama='Sesi '+String(nextId).padStart(2,'0');
+    sesiDraft.push({id:nextId,nama:nama,kelas:[],jam_mulai:'08:00',batas_keluar:'11:30',batas_masuk:'12:00'});
+    sesiDirty=true;
+    renderSesiEditor();
+    setSesiStatus('#fbbf24','Sesi baru "'+esc(nama)+'" ditambahkan. Pilih kelas &amp; jam lalu klik Simpan.');
+  };
+
+  $('#sesiTpl').onclick=()=>{
+    if(sesiDraft.length&&!confirm('Ganti draft saat ini dengan Template 2 Sesi? (Belum mengubah server sampai klik Simpan)'))return;
+    const allKls=kelasUnikDataPusat().map(k=>k.nama);
+    const klsTahfidz=allKls.filter(k=>/TAHFIDZ/i.test(k));
+    const klsUmum=allKls.filter(k=>!/TAHFIDZ/i.test(k));
+    sesiDraft=[
+      {id:1,nama:'Sesi 01',kelas:klsUmum,jam_mulai:'08:00',batas_keluar:'11:30',batas_masuk:'12:00'},
+      {id:2,nama:'Sesi 02',kelas:klsTahfidz,jam_mulai:'13:00',batas_keluar:'15:00',batas_masuk:'15:30'}
+    ];
+    sesiDirty=true;
+    renderSesiEditor();
+    setSesiStatus('#fbbf24','Template 2 Sesi dimuat (Sesi 01: kelas umum, Sesi 02: Tahfidz). Silakan cek lalu klik Simpan &amp; Sinkronkan.');
+  };
+
+  $('#sesiReload').onclick=async()=>{
+    setSesiStatus('#38bdf8','Memuat ulang konfigurasi dari server…');
+    try{
+      const r=await q({action:'list'});
+      if(r.status==='OK'){
+        D.st=r.st;D.dn=r.dn;D.v=ver=r.v;D.cfg=r.cfg||D.cfg;D.svis=r.svis||D.svis;
+        sesiDraft=parseSesiCfg(svisCfg().sesi_config);
+        sesiLoaded=true;sesiDirty=false;
+        renderSesiEditor();
+        setSesiStatus('#34d399','✔ Berhasil memuat ulang '+sesiDraft.length+' sesi dari server ('+jam()+').');
+      }else{
+        setSesiStatus('#f87171','❌ Gagal memuat ulang: '+esc(r.status||'ERROR'));
+      }
+    }catch(err){
+      setSesiStatus('#f87171','❌ Gagal terhubung ke server: '+esc(err.message));
+    }
+  };
+
+  $('#sesiSave').onclick=async()=>{
+    const pemilik={};
+    for(let i=0;i<sesiDraft.length;i++){
+      const s=sesiDraft[i];
+      if(!String(s.nama||'').trim()){
+        return setSesiStatus('#f87171','❌ Nama sesi ke-'+(i+1)+' tidak boleh kosong.');
+      }
+      if(!/^\d{2}:\d{2}$/.test(s.jam_mulai)||!/^\d{2}:\d{2}$/.test(s.batas_keluar)||!/^\d{2}:\d{2}$/.test(s.batas_masuk)){
+        return setSesiStatus('#f87171','❌ Lengkapi jam mulai, batas keluar, dan batas kembali pada "'+esc(s.nama)+'".');
+      }
+      for(const k of (s.kelas||[])){
+        const key=normKls(k);
+        if(pemilik[key]){
+          return setSesiStatus('#f87171','❌ Kelas "'+esc(k)+'" masuk ganda di "'+esc(pemilik[key])+'" dan "'+esc(s.nama)+'".');
+        }
+        pemilik[key]=s.nama;
+      }
+    }
+
+    const btn=$('#sesiSave');
+    btn.disabled=true;
+    setSesiStatus('#fbbf24','⏳ Menyimpan <code>sesi_config</code> &amp; menyinkronkan kolom Z (SESI) + V (BATAS KEMBALI KHUSUS) di Data Pusat…');
+    try{
+      const t0=Date.now();
+      const resp=await fetch(API,{
+        method:'POST',
+        body:JSON.stringify({pin:PIN,client:'ADMIN',aksi:'sesi_save',sesi_config:sesiDraft})
+      });
+      const r=await resp.json();
+      if(r.status==='PIN_SALAH'){btn.disabled=false;return login();}
+      if(r.status==='BUKAN_ADMIN'){btn.disabled=false;return setSesiStatus('#f87171','❌ Hanya PIN admin yang dapat menyimpan sesi.');}
+      if(r.status!=='OK'){
+        logNet(false,'ADMIN','sesi_save',Date.now()-t0,r.pesan||r.status||'ERROR');
+        setSesiStatus('#f87171','❌ Gagal: '+esc(r.pesan||r.status||'Terjadi kesalahan server (pastikan Code.gs sudah di-deploy New Version).'));
+        btn.disabled=false;
+        return;
+      }
+      logNet(true,'ADMIN','sesi_save',Date.now()-t0,'');
+      simpan(r);
+      sesiDraft=parseSesiCfg(r.sesi_config||svisCfg().sesi_config);
+      sesiLoaded=true;sesiDirty=false;
+      emit('svis',[0]);
+      renderSesiEditor();
+      adminRefresh();
+      const sc=r.sync||{total:0,synced:0,unmapped:0,unmapped_kelas:[]};
+      setSesiStatus('#34d399',
+        '✔ <b>Tersimpan &amp; Tersinkron!</b> ('+jam()+', '+(Date.now()-t0)+' ms)<br>'+
+        'Sesi aktif: '+sesiDraft.length+' · Santri tersinkron (kolom Z &amp; V): <b>'+sc.synced+' / '+sc.total+'</b>'+
+        (sc.unmapped?' · <span style="color:#fde68a">'+sc.unmapped+' santri belum masuk sesi ('+esc((sc.unmapped_kelas||[]).join(', '))+')</span>':' · Semua santri terpetakan!')
+      );
+    }catch(err){
+      logNet(false,'ADMIN','sesi_save',0,err.message);
+      setSesiStatus('#f87171','❌ Gagal terhubung ke server: '+esc(err.message));
+    }finally{
+      btn.disabled=false;
+    }
+  };
 
   const updYtPrev=()=>{const raw=$('#svYt').value.trim(),p=parseYT(raw);$('#svYtPrev').style.color=(!raw||p.vid||p.list)?'#34d399':'#f87171';$('#svYtPrev').textContent=!raw?'Kosong (tanpa video)':(p.vid||p.list?('Terdeteksi: '+(p.vid?'Video ID '+p.vid:'')+(p.vid&&p.list?' + ':'')+(p.list?'Playlist '+p.list:'')):'URL YouTube tidak valid')};
   $('#svYt').oninput=updYtPrev;
@@ -673,10 +966,21 @@ function bangunST(){
   $('#tbS').onchange=e=>{if(e.target.type==='checkbox'){cek[e.target.dataset.r]=e.target.checked;$('#nc').textContent=Object.values(cek).filter(Boolean).length+' dicentang'}}}
 function aplikasiBatas(rs,v){if(!rs.length)return;if(v&&v.length===5)v+=':00';rs.forEach(r=>{const o=D.dn[r]||['',0,0,0,''];o[4]=v||'';D.dn[r]=o});
   kirim({aksi:'batas',rows:rs,batas:v||''});emit('batas',rs,v||'');cek={};$('#sall').checked=false;$('#nc').textContent='';adminRefresh()}
-function renderST(){if(!D||!$('#tbS'))return;const sk=$('#sk'),kls=[...new Set(D.st.map(a=>a[5]))].sort();
-  if(sk.options.length!==kls.length+1)sk.innerHTML='<option value="">Semua kelas</option>'+kls.map(k=>'<option>'+esc(k)+'</option>').join('');
+function renderST(){
+  if(!D||!$('#tbS'))return;
+  const sk=$('#sk'),kls=[...new Set(D.st.map(a=>a[5]))].sort();
+  if(sk.options.length!==kls.length+1){
+    sk.innerHTML='<option value="">Semua kelas</option>'+kls.map(k=>'<option>'+esc(k)+'</option>').join('');
+    sk.value=fK||'';
+  }
   const bd=$('#bdef');if(document.activeElement!==bd)bd.value=BT();
   const sv=svisCfg();
+  if($('#sesiList')&&!sesiLoaded&&!sesiDirty){
+    sesiDraft=parseSesiCfg(sv.sesi_config);
+    sesiLoaded=true;
+    renderSesiEditor();
+    setSesiStatus('#34d399','Terload '+sesiDraft.length+' sesi dari Config_SVIS.');
+  }
   if($('#svYt')&&!$('#svYt').dataset.init){
     $('#svYt').value=sv.youtube_url||'';
     $('#svTick').value=sv.running_text||'';
@@ -698,7 +1002,7 @@ function renderST(){if(!D||!$('#tbS'))return;const sk=$('#sk'),kls=[...new Set(D
     $('#svYtPrev').textContent=p.vid||p.list?('Terdeteksi: '+(p.vid?'Video ID '+p.vid:'')+(p.vid&&p.list?' + ':'')+(p.list?'Playlist '+p.list:'')):'';
   }
   const m=dn(),L=hitST();
-  $('#tbS').innerHTML=L.slice(0,100).map(a=>{const bt=(m[a[0]]||[])[4];return '<tr><td><input type="checkbox" data-r="'+a[0]+'"'+(cek[a[0]]?' checked':'')+'></td><td>'+esc(a[1])+'</td><td>'+esc(a[5])+'</td><td>'+flap(bt||BT())+(bt?' ★':'')+'</td><td><input type="time" step="1" data-r="'+a[0]+'" value="'+(bt||BT())+'"> <button class="y" data-r="'+a[0]+'">Set</button></td></tr>'}).join('')+(L.length>100?'<tr><td colspan="5" style="opacity:.6">…'+(L.length-100)+' lagi, persempit pencarian</td></tr>':'')}
+  $('#tbS').innerHTML=L.slice(0,100).map(a=>{const bt=(m[a[0]]||[])[4],sesiLbl=a[9]?'<span class="sesi-badge">'+esc(a[9])+'</span>':'';return '<tr><td><input type="checkbox" data-r="'+a[0]+'"'+(cek[a[0]]?' checked':'')+'></td><td>'+esc(a[1])+'</td><td>'+esc(a[5])+sesiLbl+'</td><td>'+flap(bt||BT())+(bt?' ★':'')+'</td><td><input type="time" step="1" data-r="'+a[0]+'" value="'+(bt||BT())+'"> <button class="y" data-r="'+a[0]+'">Set</button></td></tr>'}).join('')+(L.length>100?'<tr><td colspan="5" style="opacity:.6">…'+(L.length-100)+' lagi, persempit pencarian</td></tr>':'')}
 function bangunSC(){
   $('#p-sc').innerHTML='<div id="modeA" class="modeA"></div><div class="card"><h3>🔖 Scan khusus admin</h3><small>Semua kartu yang discan di sini memakai jam yang sama.</small><div class="seg" style="margin-top:14px"><label><input type="radio" name="ak" value="keluar" checked> ➡ CHECK-IN KELUAR</label><label><input type="radio" name="ak" value="kembali"> ⬅ CHECK-OUT KEMBALI</label></div><div class="rw"><label><input type="checkbox" id="jfix" checked> Jam tetap</label><input type="time" step="1" id="jtt" value="15:00:01"><div class="pre">'+['12:00:01','15:00:01','16:00:01','17:00:01'].map(t=>'<button data-t="'+t+'">'+t+'</button>').join('')+'</div></div></div><input id="sca" inputmode="none" autocomplete="off" placeholder="Scan barcode di sini…" class="big"><div class="rw"><b id="cntA" style="font-size:36px">0</b> kartu tercatat di sesi ini</div><div id="logA"></div>';
   document.querySelectorAll('#p-sc .pre button').forEach(b=>b.onclick=()=>{$('#jtt').value=b.dataset.t;modeA()});
@@ -712,8 +1016,8 @@ function scanA(k){const t=Date.now();if(k===lastA&&t-lastAT<2000)return;lastA=k;
   if(!r){sErr();return logAdd('rd','BARCODE TIDAK DIKENAL · '+esc(k))}
   let jf=$('#jfix').checked?$('#jtt').value:'';if(jf&&jf.length===5)jf+=':00';const jm=jf||jam();
   if(aksiA==='keluar'){if(r.keluar){sWarn();return logAdd('yl',esc(r.nama)+' · sudah keluar '+esc(r.keluar))}lokal[r.r]=[r.datang,jm,r.panggil]}
-  else{if(!r.keluar){sErr();return logAdd('rd',esc(r.nama)+' · belum tercatat keluar')}if(r.masuk){sWarn();return logAdd('yl',esc(r.nama)+' · sudah kembali '+esc(r.masuk))}lokal[r.r]=[r.datang,r.keluar,r.panggil,jm]}
-  sOk();cntA++;$('#cntA').textContent=cntA;logAdd('gr',esc(r.nama)+' · '+esc(r.kelas)+' · '+(aksiA==='keluar'?'KELUAR ':'KEMBALI ')+jm);
+  else{if(!r.keluar){sErr();return logAdd('rd',esc(r.nama)+' · belum tercatat keluar')}if(r.masuk){sWarn();return logAdd('yl',esc(r.nama)+' · sudah kembali '+esc(r.masuk))}lokal[r.r]=[r.datang,r.keluar,r.panggil,jm,r.batas||'']}
+  sOk();cntA++;$('#cntA').textContent=cntA;logAdd('gr',esc(r.nama)+' · '+esc(r.kelas)+(r.sesi?' ('+esc(r.sesi)+')':'')+' · '+(aksiA==='keluar'?'KELUAR ':'KEMBALI ')+jm);
   const key=aksiA+'|'+jf;(pendA[key]=pendA[key]||[]).push(r.r);clearTimeout(tmA);tmA=setTimeout(flushA,800);adminRefresh()}
 function flushA(){clearTimeout(tmA);Object.keys(pendA).forEach(k=>{const p=k.split('|'),rs=pendA[k];delete pendA[k];kirim({aksi:p[0],rows:rs,admin:1,jam:p[1],tj:jam()});emit(p[0],rs,p[1]||jam())})}
 
@@ -731,7 +1035,7 @@ function initCek(){
 function scannerTes(){const t=$('#ct');let ts=[],tm=null;const out=(c,x)=>'<div class="lg '+c+'">'+x+'</div>';
   t.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(t.value){$('#ctOut').innerHTML=out('yl','⚠️ Ada karakter masuk ('+esc(t.value)+') tetapi <b>tidak ada Enter</b> — scan kode "Add CR/Enter" di buku panduan scanner');t.value=''}},1500)};
   t.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(tm);const k=t.value.trim(),d=ts.length>1?(ts[ts.length-1]-ts[0])/(ts.length-1):0,n=parseInt(k,10),r=D&&!isNaN(n)?rows().find(x=>Number(x.no)===n):null;ts=[];t.value='';
-      $('#ctOut').innerHTML=out('gr','✅ Enter diterima')+out(/^\d{3}$/.test(k)?'gr':'yl',(/^\d{3}$/.test(k)?'✅':'⚠️')+' Isi: "'+esc(k)+'" ('+k.length+' karakter'+(/^\d{3}$/.test(k)?'':', seharusnya 3 digit')+')')+out(!d||d<60?'gr':'yl',(!d||d<60?'✅':'⚠️')+' Kecepatan: '+(d?Math.round(d)+' ms/karakter':'-')+(!d||d<60?'':' (lambat — diketik manual atau scanner bermasalah)'))+(r?out('gr','✅ Kartu '+esc(k)+' = <b>'+esc(r.nama)+'</b> ('+esc(r.kelas)+')'):out('rd','❌ Nomor '+esc(k)+' tidak ada di data santri'))}
+      $('#ctOut').innerHTML=out('gr','✅ Enter diterima')+out(/^\d{3}$/.test(k)?'gr':'yl',(/^\d{3}$/.test(k)?'✅':'⚠️')+' Isi: "'+esc(k)+'" ('+k.length+' karakter'+(/^\d{3}$/.test(k)?'':', seharusnya 3 digit')+')')+out(!d||d<60?'gr':'yl',(!d||d<60?'✅':'⚠️')+' Kecepatan: '+(d?Math.round(d)+' ms/karakter':'-')+(!d||d<60?'':' (lambat — diketik manual atau scanner bermasalah)'))+(r?out('gr','✅ Kartu '+esc(k)+' = <b>'+esc(r.nama)+'</b> ('+esc(r.kelas)+(r.sesi?' · '+esc(r.sesi):'')+')'):out('rd','❌ Nomor '+esc(k)+' tidak ada di data santri'))}
     else if(e.key.length===1)ts.push(performance.now())}}
 async function cekFB(add){
   if(!FIREBASE.databaseURL){add('Firebase','warn','databaseURL kosong — hanya polling (lebih lambat)');return}
@@ -1065,7 +1369,6 @@ function tvRefresh(){
   ensureYtPlayer(sv.youtube_url);
   if(sv.running_text!==tvLastTicker){tvLastTicker=sv.running_text;$('#tvTicker').textContent=sv.running_text||'Selamat datang di Pesantren As-Shidqu.'}
 
-  // Siaran Cepat & Test Jadwal dari Admin
   if(sv.siaran_cepat){
     try{
       const sc=JSON.parse(sv.siaran_cepat);
@@ -1094,7 +1397,6 @@ function tvRefresh(){
     }catch(e){}
   }
 
-  // Remote Test dari mode=pantau
   if(sv.remote_test){
     try{
       const rt=JSON.parse(sv.remote_test);
@@ -1186,7 +1488,6 @@ function jalankanRemoteTestTV(type){
   tvClockTick();
 }
 
-// Guard berlapis: memori + menit HH:MM + localStorage harian agar tidak pernah bunyi dobel
 function tvSpeakGuarded(key,guardScope,curMin,teks){
   const lsKey='svis_spk_'+tglTodayKey();
   let saved={};
@@ -1199,7 +1500,6 @@ function tvSpeakGuarded(key,guardScope,curMin,teks){
   ttsBicara(teks,()=>tvDuckVideo(true),()=>tvDuckVideo(false),false);
 }
 
-// Mengecek apakah selisihMenit masuk aturan: tepat 15 menit sebelum, lalu tiap 5 menit setelahnya sampai selesai
 function matchInterval15ThenEvery5(diffSec,endAfterSec){
   const selisihMenit=Math.ceil(diffSec/60);
   const lewatSec=-diffSec;
@@ -1248,7 +1548,6 @@ function tvClockTick(){
 
   const pop=$('#tvPopup');if(!pop)return;
 
-  // Prioritas 1: Siaran Cepat / Test Jadwal dari Admin
   if(tvSiaranPopup&&Date.now()<tvSiaranPopup.until){
     ytSetExpanded(false);
     pop.className='tv-popup on '+tvSiaranPopup.kind;
@@ -1256,7 +1555,6 @@ function tvClockTick(){
     return;
   }else tvSiaranPopup=null;
 
-  // Prioritas 2: Simulasi Remote Test (mode=pantau)
   if(tvSimPopup&&Date.now()<tvSimPopup.until){
     ytSetExpanded(false);
     pop.className='tv-popup on '+tvSimPopup.kind;
@@ -1266,7 +1564,6 @@ function tvClockTick(){
 
   let activePop=null;
 
-  // Aturan 15 menit sebelum -> tiap 5 menit setelahnya sampai selesai untuk jadwal 2 sesi & tutup
   for(const item of jadwalPantau){
     const diffSec=sc2(item.jam+':00')-nSec;
     const slotMenit=matchInterval15ThenEvery5(diffSec,item.endAfterSec);
@@ -1285,7 +1582,6 @@ function tvClockTick(){
     }
   }
 
-  // Cek Waktu Sholat H-15 Menit -> tiap 5 menit setelahnya sampai selesai (+20 menit)
   if(!activePop&&tvSholat){
     for(const nm of ['Dzuhur','Ashar','Maghrib']){
       const tm=tvSholat[nm.toLowerCase()];if(!tm)continue;
@@ -1388,7 +1684,7 @@ async function runHealthChecks(){
   const sv=svisCfg(),d=tglTodayKey(),[y,m,day]=d.split('-');
   const checks=await Promise.all([
     probe(async()=>{const r=await fetch(API+'?'+new URLSearchParams({pin:PIN,action:'dyn',sejak:'0',client:'PANTAU'}));const j=await r.json();if(j.status==='PIN_SALAH')throw new Error('PIN salah');return{http:r.status,det:'Exec server: '+(j.execution_ms||0)+' ms'}}),
-    probe(async()=>{const r=await fetch(API+'?'+new URLSearchParams({pin:PIN,action:'svis_get',client:'PANTAU'}));const j=await r.json();if(!j.svis)throw new Error('Config_SVIS kosong — deploy ulang Apps Script New Version');return{http:r.status,det:'S1 '+(j.svis.sesi1_buka||'-')+'-'+(j.svis.sesi1_tutup||'-')+' · S2 '+(j.svis.sesi2_buka||'-')+'-'+(j.svis.sesi2_tutup||'-')}}),
+    probe(async()=>{const r=await fetch(API+'?'+new URLSearchParams({pin:PIN,action:'svis_get',client:'PANTAU'}));const j=await r.json();if(!j.svis)throw new Error('Config_SVIS kosong — deploy ulang Apps Script New Version');const sc=parseSesiCfg(j.svis.sesi_config);return{http:r.status,det:'S1 '+(j.svis.sesi1_buka||'-')+'-'+(j.svis.sesi1_tutup||'-')+' · S2 '+(j.svis.sesi2_buka||'-')+'-'+(j.svis.sesi2_tutup||'-')+' · Multi-Sesi: '+sc.length}}),
     probe(async()=>{const u=sv.konsultasi_url;if(!u)throw new Error('URL Konsultasi kosong');const r=await fetch(u,{method:'POST',body:JSON.stringify({aksi:'ping',pin:sv.konsultasi_pin||PIN})});const j=await r.json();if(j.status==='PIN_SALAH')return{st:'ok',http:r.status,det:'Endpoint Aktif (atur PIN Konsultasi di Admin jika berbeda)'};return{http:r.status,det:'Status: '+(j.status||'OK')}}),
     probe(async()=>{const r=await fetch('https://api.myquran.com/v2/sholat/jadwal/1213/'+y+'/'+m+'/'+day);const j=await r.json();if(!j.status)throw new Error('Jadwal invalid');return{http:r.status,det:'Maghrib '+j.data.jadwal.maghrib+' WIB'}}),
     probe(async()=>{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=-6.9765&longitude=108.4841&current=temperature_2m&timezone=Asia%2FJakarta');const j=await r.json();if(!j.current||j.current.temperature_2m===undefined)throw new Error('Data cuaca kosong');return{http:r.status,det:'Suhu Kuningan '+j.current.temperature_2m+'°C'}}),
@@ -1532,7 +1828,7 @@ function bicara(teks,opt){
     u.lang=c.lang;u.rate=.95;const v=vs.find(x=>x.name===c.voice)||vs.find(x=>x.lang.replace('_','-').startsWith(c.lang.slice(0,2)));if(v)u.voice=v;
     u.onend=u.onerror=()=>{if(g===gen)tvDuckVideo(false)};tvDuckVideo(true);speechSynthesis.speak(u)},700));
 }
-ttsBicara=teks=>bicara(teks);
+ttsBicara=(teks,_onStart,_onEnd,urgent)=>bicara(teks,urgent?conf():undefined);
 
 // ---------- LAYAR (tv.html & jenguk.html) ----------
 if(LAYAR){
@@ -1578,7 +1874,6 @@ if(LAYAR){
     due.forEach(k=>sudah.push(k+(jm('sesi'+EV[k].s+'_'+EV[k].f)||jm('jam_tutup'))));localStorage.setItem(kunci+MODE,JSON.stringify(sudah));
     const a=rakit(due[0]);tampil(a,a.merah?300:60);
   };
-  // Matikan pengulangan jadwal bawaan (sholat, endAfterSec 1200, tetap jalan)
   const cocok=matchInterval15ThenEvery5;matchInterval15ThenEvery5=(d,akhir)=>akhir===1200?cocok(d,akhir):null;
   const jaga=tvSpeakGuarded;tvSpeakGuarded=(...a)=>{if(!cur)jaga(...a)};
   const tick0=tvClockTick;tvClockTick=()=>{tick0();gambar()};
