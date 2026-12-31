@@ -180,6 +180,15 @@ body.pantau-mode main{max-width:1440px}
 .pt-term{background:#050A18;border:1px solid #1E293B;border-radius:14px;padding:12px;max-height:380px;overflow:auto;font:13px/1.45 ui-monospace,Menlo,monospace}
 .pt-row{padding:6px 8px;border-bottom:1px solid #1E293B88;display:grid;grid-template-columns:108px 98px 66px 76px 1fr;gap:8px;align-items:center}
 .pt-row.err{background:#450A0A88;color:#FECACA}
+.pt-sec-ttl{margin:16px 0 6px;font:900 13px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase}
+.pt-cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:720px){.pt-cols3{grid-template-columns:1fr}}
+.pt-col{background:#050A18;border:1px solid #1E293B;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.pt-col-hdr{padding:8px 10px;text-align:center;font:900 13px ui-monospace,Menlo,monospace;background:#111B38;border-bottom:2px solid #334155;color:#fff}
+.pt-col-body{padding:8px;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto}
+.pt-col-item{background:#0F172A;border-left:4px solid #10B981;border-radius:6px;padding:6px 8px;font-size:12px;line-height:1.35}
+.pt-col-item b{display:block;color:#F8FAFC}
+.pt-col-item small{color:#94A3B8}
 </style></head><body>
 <div id="bg"></div><div id="vid"></div><div id="shade"></div>
 <button id="snd" title="Suara">🔊</button>
@@ -1337,6 +1346,7 @@ function initPantau(){
     '</div>'+
     '<div class="card"><h3>📜 Live Server Movement &amp; Error Inspector</h3><small id="ptRate">Menghitung Uptime / Success Rate…</small>'+
       '<div class="rw"><button class="n" id="ptRefLog">↻ Muat Ulang Log</button><button class="n" id="ptCopyLog">📋 Salin Laporan</button><button class="n" id="ptDlLog">💾 Unduh Laporan (.txt)</button></div>'+
+      '<div id="ptLiveCounter"></div>'+
       '<h4 style="margin:14px 0 6px;color:#38BDF8">Pergerakan Request/Response Server Realtime</h4>'+
       '<div class="pt-term" id="ptTerm"></div>'+
       '<h4 style="margin:14px 0 6px;color:#f87171">Pelacak Error Jaringan &amp; API (Error Console)</h4>'+
@@ -1360,6 +1370,7 @@ function initPantau(){
   fetchPantauLogs();
   setInterval(()=>{if(ptAuto)runHealthChecks()},30000);
   setInterval(fetchPantauLogs,3500);
+  pollKonsultasi();setInterval(pollKonsultasi,4000);
 }
 
 function pantauTickData(){if(MODE==='pantau')fetchPantauLogs()}
@@ -1416,12 +1427,61 @@ async function runE2ETest(){
 async function fetchPantauLogs(){
   try{
     const r=await q({action:'pantau_log'});
-    if(r.status==='OK'){ptLogsSrv=r.srvlog||[];renderPantauLogs()}
+    if(r.status==='OK'){
+      ptLogsSrv=r.srvlog||[];
+      if(r.txlog)TXLOG=r.txlog;
+      renderPantauLogs();
+    }
   }catch(e){renderPantauLogs()}
 }
 function renderPantauLogs(){
   const total=NET_OK+NET_FAIL,rate=total?((NET_OK/total)*100).toFixed(1):'100.0';
   if($('#ptRate'))$('#ptRate').textContent='Uptime / Success Rate Sesi Ini: '+rate+'% ('+NET_OK+' sukses, '+NET_FAIL+' gagal) · Log server: '+ptLogsSrv.length+' entri';
+
+  if($('#ptLiveCounter')){
+    const renderItem=(l,c)=>
+      '<div class="pt-col-item" style="border-left-color:'+c+'">'+
+        '<b>'+esc(l.nama||'-')+'</b>'+
+        '<small>'+esc(l.jam||'')+(l.loket&&l.loket!=='-'?' · Loket '+esc(l.loket):'')+(l.kelas?' · '+esc(l.kelas):'')+'</small>'+
+      '</div>';
+
+    const renderBaris3=(jenis,label,warna)=>{
+      const list=(TXLOG||[]).filter(l=>String(l.jenis||'').toUpperCase()===jenis);
+      return '<div class="pt-sec-ttl" style="color:'+warna+'">'+label+'</div>'+
+        '<div class="pt-cols3">'+[1,2,3].map(n=>{
+          const sub=list.filter(l=>String(l.loket||'').trim()===String(n));
+          return '<div class="pt-col">'+
+            '<div class="pt-col-hdr" style="border-bottom-color:'+warna+'">'+jenis+' '+n+' ('+sub.length+')</div>'+
+            '<div class="pt-col-body">'+(sub.map(l=>renderItem(l,warna)).join('')||'<small style="opacity:.45;text-align:center;padding:8px 0">Kosong</small>')+'</div>'+
+          '</div>';
+        }).join('')+'</div>';
+    };
+
+    const callList=(TXLOG||[]).filter(l=>String(l.jenis||'').toUpperCase()==='CALL');
+    const callHtml=
+      '<div class="pt-sec-ttl" style="color:#EA580C">CALL (Dipanggil)</div>'+
+      '<div class="pt-col">'+
+        '<div class="pt-col-hdr" style="border-bottom-color:#EA580C;text-align:left">CALL ('+callList.length+')</div>'+
+        '<div class="pt-col-body">'+(callList.map(l=>renderItem(l,'#EA580C')).join('')||'<small style="opacity:.45;text-align:center;padding:8px 0">Belum ada panggilan</small>')+'</div>'+
+      '</div>';
+
+    const konsHtml=
+      '<div class="pt-sec-ttl" style="color:#A855F7">Log Konsultasi</div>'+
+      '<div class="pt-col">'+
+        '<div class="pt-col-hdr" style="border-bottom-color:#A855F7;text-align:left">KONSULTASI</div>'+
+        '<div class="pt-col-body">'+(tvLastKonsData&&tvLastKonsData.status
+          ?'<div class="pt-col-item" style="border-left-color:#A855F7"><b>'+esc(tvLastKonsData.santri||tvLastKonsData.ayah||'-')+'</b><small>'+esc(tvLastKonsData.status)+(tvLastKonsData.waktu?' · '+esc(tvLastKonsData.waktu):'')+'</small></div>'
+          :'<small style="opacity:.45;text-align:center;padding:8px 0">Belum ada log konsultasi</small>')+'</div>'+
+      '</div>';
+
+    $('#ptLiveCounter').innerHTML=
+      renderBaris3('CIWS','CIWS (Wali Datang)','#F59E0B')+
+      renderBaris3('CIS','CIS (Santri Keluar)','#10B981')+
+      renderBaris3('COS','COS (Santri Kembali)','#38BDF8')+
+      callHtml+
+      konsHtml;
+  }
+
   if($('#ptTerm'))$('#ptTerm').innerHTML=ptLogsSrv.map(l=>'<div class="pt-row'+(l.status!=='OK'?' err':'')+'"><span>'+esc(l.ts)+'</span><b>'+esc(l.client||'-')+'</b><span>'+esc(l.aksi||'-')+'</span><span>'+esc(l.status)+' ('+(l.execMs||0)+'ms)</span><span>'+esc(l.summary||'')+'</span></div>').join('')||'<div style="opacity:.6;padding:8px">Belum ada log server</div>';
   if($('#ptErrs'))$('#ptErrs').innerHTML=NET_ERRS.map(e=>'<div class="pt-row err"><span>'+esc(e.ts)+'</span><b>'+esc(e.src)+'</b><span>'+esc(e.aksi)+'</span><span>'+esc(e.ms)+'ms</span><span>'+esc(e.detail)+'</span></div>').join('')||'<div style="opacity:.6;padding:8px;color:#34d399">Tidak ada error jaringan/API tercatat</div>';
 }
