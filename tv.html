@@ -237,7 +237,7 @@ const tglTodayKey=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',y
 const kota=a=>String(a||'').split(' - ')[0];
 const LOGO_SRC=($('header .logo')||{}).src||'';
 let PIN=localStorage.getItem('pinJ')||'',D=null,lokal={},snd=true,AC=null,ver='',TXLOG=[];
-try{D=JSON.parse(localStorage.getItem('dataJ'))}catch(e){}
+try{const _d=JSON.parse(localStorage.getItem('dataJ'));if(_d&&Array.isArray(_d.st)&&_d.dn&&typeof _d.dn==='object')D=_d}catch(e){}
 const SVIS_DEF={
   youtube_url:'',
   running_text:'Selamat datang di Pesantren As-Shidqu • Mohon menjaga ketertiban dan memperhatikan batas waktu penjengukan.',
@@ -271,44 +271,269 @@ const NET_ERRS=[];let NET_OK=0,NET_FAIL=0;
 function logNet(ok,src,aksi,ms,detail){if(ok)NET_OK++;else{NET_FAIL++;NET_ERRS.unshift({ts:new Date().toLocaleTimeString('id-ID')+'.'+String(Date.now()%1000).padStart(3,'0'),src:src,aksi:aksi,ms:ms,detail:detail});if(NET_ERRS.length>40)NET_ERRS.pop()}}
 
 // ===== DATA =====
-const q=p=>fetch(API+'?'+new URLSearchParams(Object.assign({pin:PIN,client:MODE.toUpperCase()},p))).then(async r=>{if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();logNet(true,MODE.toUpperCase(),p.action||'get',j.execution_ms||0,'');return j}).catch(e=>{logNet(false,MODE.toUpperCase(),p.action||'get',0,e.message);throw e});
-function simpan(r){if(r.ts)SO=r.ts-Date.now();if(r.cfg&&D)D.cfg=r.cfg;if(r.svis&&D)D.svis=r.svis;if(r.txlog)TXLOG=r.txlog;
-  if(r.st&&D)D.st=r.st;
-  if(r.dn){D=D||{st:[],dn:{}};D.dn=r.dn;D.v=r.v;ver=r.v;try{localStorage.setItem('dataJ',JSON.stringify(D))}catch(e){}}}
-const dn=()=>{const m=Object.assign({},D.dn),T=Date.now(),E=['',0,0,0,''];for(const r in peers){const p=peers[r];if(T-p.t>20000){delete peers[r];continue}const b=m[r]||E;m[r]=[0,1,2,3,4].map(i=>b[i]||p.v[i])}
-  for(const r in lokal){const b=m[r]||E,l=lokal[r];m[r]=[0,1,2,3,4].map(i=>l[i]||b[i])}return m};
-function rows(){const m=dn();return D.st.map(a=>{const d=m[a[0]]||['',0,0,0,''];return{r:a[0],nama:a[1],ayah:a[2],ibu:a[3],alamat:a[4],kelas:a[5],no:a[6]!==undefined?a[6]:a[0]-2,rombongan:a[7]||'',kodeQr:a[8]||'',sesi:a[9]||'',datang:d[0],keluar:d[1],panggil:d[2],masuk:d[3],batas:d[4]}})}
-const wali=r=>r.ayah||r.ibu||'(tanpa nama wali)',gkey=r=>((r.ayah||r.ibu)?wali(r)+'|'+r.alamat:'#'+r.r).toLowerCase();
-let AN=[];try{AN=JSON.parse(localStorage.getItem('antrianJ')||'[]')}catch(e){}const simAn=()=>{try{localStorage.setItem('antrianJ',JSON.stringify(AN))}catch(e){}};
-const FLY=new Set(),zz=ms=>new Promise(z=>setTimeout(z,ms));
-async function kirim(o){if(!o.id){o.id=Date.now()+'_'+Math.random().toString(36).slice(2,6);AN.push(o);simAn()}
-  if(FLY.has(o.id))return;FLY.add(o.id);
-  try{for(let i=0;i<6;i++){try{const t0=Date.now(),r=await(await fetch(API,{method:'POST',body:JSON.stringify(Object.assign({pin:PIN,loket:LOKET,client:MODE.toUpperCase()},o))})).json();
-      if(r.status==='OK'){logNet(true,MODE.toUpperCase(),o.aksi,Date.now()-t0,'');perf.post=Date.now()-t0;showPerf();AN=AN.filter(a=>a.id!==o.id);simAn();simpan(r);(o.rows||[]).forEach(x=>delete lokal[x]);return r}
-      if(r.status==='PIN_SALAH')return login();
-      if(r.status==='BUKAN_ADMIN'){AN=AN.filter(a=>a.id!==o.id);simAn();alert('Hanya untuk admin: masuk dengan PIN admin.');return r}
-      logNet(false,MODE.toUpperCase(),o.aksi,Date.now()-t0,r.status||'ERR');await zz(700*(i+1))}
-    catch(e){logNet(false,MODE.toUpperCase(),o.aksi,0,e.message);$('#st').textContent='⚠ Belum tersimpan ke server, mencoba lagi…';await zz(1500*(i+1))}}
-    $('#st').textContent='⚠ Belum tersimpan, dicoba lagi otomatis'}finally{FLY.delete(o.id)}}
-function login(){$('#lg').style.display='flex';$('#pin').focus()}
-async function mulai(){
-  PIN=$('#pin').value.trim()||PIN;
-  try{const r=await q({action:'list'});if(r.status==='PIN_SALAH'){$('#pin').value='';return login()}
-    if(r.status==='SIBUK'){setTimeout(mulai,1500);return}
-    if(['admin','cek','pantau'].includes(MODE)&&!r.admin){$('#pin').value='';alert('Mode ini memerlukan PIN admin');return login()}
-    localStorage.setItem('pinJ',PIN);$('#lg').style.display='none';D={st:r.st,dn:r.dn,v:r.v,cfg:r.cfg||{batas:'15:00:00'},svis:r.svis||SVIS_DEF};ver=r.v;if(r.txlog)TXLOG=r.txlog;simpan(r);jalan()}
-  catch(e){if(D){$('#lg').style.display='none';jalan()}else alert('Gagal terhubung ke server')}}
-$('#go').onclick=mulai;$('#pin').onkeydown=e=>{if(e.key==='Enter')mulai()};
-let jalanOk=false;function jalan(){if(jalanOk)return;jalanOk=true;startFB();AN.slice().forEach(o=>kirim(o));setInterval(()=>AN.slice().forEach(o=>kirim(o)),20000);
-  if(MODE==='call')initCall();else if(MODE==='cek')initCek();else if(MODE==='admin')initAdmin();else if(MODE==='tv')initTV();else if(MODE==='pantau')initPantau();else if(MODE==='cis'||MODE==='cos')initCis();else initCiws();
-  const segar=async()=>{try{const r=await q({action:'dyn',sejak:ver});if(r.status==='PIN_SALAH')return login();$('#st').textContent='● Tersambung · diperiksa '+jam();if(r.ts)SO=r.ts-Date.now();
-    if(r.status==='OK'){D.dn=r.dn;D.v=ver=r.v;if(r.cfg)D.cfg=r.cfg;if(r.svis)D.svis=r.svis;if(r.txlog)TXLOG=r.txlog;
-      if(MODE==='call')tampilCall();else if(MODE==='admin')adminRefresh();else if(MODE==='tv')tvRefresh();else if(MODE==='pantau')pantauTickData();else cari()}}
-    catch(e){$('#st').textContent='● Koneksi terputus…'}};
-  window.segar=segar;
-  (function loop(){segar().then(()=>setTimeout(loop,fbOn?(MODE==='call'||MODE==='admin'||MODE==='tv'?4000:10000):(MODE==='call'||MODE==='admin'||MODE==='tv'?1500:3000)))})();
-  setInterval(async()=>{try{const r=await q({action:'list'});if(r.status==='OK'){D={st:r.st,dn:r.dn,v:r.v,cfg:r.cfg||{batas:'15:00:00'},svis:r.svis||SVIS_DEF};ver=r.v;if(r.txlog)TXLOG=r.txlog;if(MODE==='tv')tvRefresh()}}catch(e){}},60000)}
+const NO_QUEUE_AKSI=new Set(['svis_save','sesi_save','siaran_cepat','remote_test','test_diagnostic']);
+let OFFLINE_CACHE=false,listBusy=false;
 
+async function apiFetch(url,opt={}){
+  const t0=Date.now(),timeoutMs=opt.timeoutMs||20000;
+  const ctrl=new AbortController();
+  const tm=setTimeout(()=>ctrl.abort(),timeoutMs);
+  const fOpt={
+    method:opt.method||'GET',
+    redirect:'follow',
+    cache:'no-store',
+    signal:ctrl.signal
+  };
+  if(fOpt.method==='POST'){
+    fOpt.headers={'Content-Type':'text/plain;charset=UTF-8'};
+    fOpt.body=typeof opt.body==='string'?opt.body:JSON.stringify(opt.body||{});
+  }
+  try{
+    const resp=await fetch(url,fOpt);
+    const txt=await resp.text();
+    const ms=Date.now()-t0;
+    if(resp.url&&/accounts\.google\.com/i.test(resp.url)){
+      throw new Error('Redirect ke login Google — set deployment "Who has access: Anyone" lalu deploy New version');
+    }
+    if(!resp.ok){
+      const cuplikan=txt.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
+      throw new Error('HTTP '+resp.status+(cuplikan?' · '+cuplikan:''));
+    }
+    let data;
+    try{
+      data=JSON.parse(txt);
+    }catch(parseErr){
+      const isHtml=/<!doctype|<html|<head|<body/i.test(txt);
+      const cuplikan=txt.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,160);
+      throw new Error((isHtml?'Apps Script membalas HTML (kemungkinan error di Code.gs / izin): ':'Respon non-JSON: ')+(cuplikan||'kosong'));
+    }
+    return{ok:true,status:resp.status,data:data,ms:ms,url:resp.url};
+  }catch(e){
+    if(e&&e.name==='AbortError'){
+      throw new Error('Timeout (>'+Math.round(timeoutMs/1000)+' dtk) — Apps Script tidak merespons');
+    }
+    if(e instanceof TypeError&&/failed to fetch/i.test(e.message)){
+      throw new Error('Failed to fetch — cek CORS/error Code.gs, URL /exec deployment, atau ekstensi pemblokir');
+    }
+    throw e;
+  }finally{
+    clearTimeout(tm);
+  }
+}
+
+const q=p=>{
+  const url=API+'?'+new URLSearchParams(Object.assign({pin:PIN,client:MODE.toUpperCase()},p));
+  return apiFetch(url,{timeoutMs:p&&p.action==='list'?25000:20000}).then(res=>{
+    const j=res.data;
+    OFFLINE_CACHE=false;
+    logNet(true,MODE.toUpperCase(),p.action||'get',j.execution_ms||res.ms,'');
+    return j;
+  }).catch(e=>{
+    logNet(false,MODE.toUpperCase(),p.action||'get',0,e.message);
+    throw e;
+  });
+};
+
+function simpan(r){
+  if(!r)return;
+  if(r.ts)SO=r.ts-Date.now();
+  let changed=false;
+  if(r.dn){D=D||{st:[],dn:{}};D.dn=r.dn;if(r.v!==undefined){D.v=r.v;ver=r.v}changed=true}
+  if(r.st){D=D||{st:[],dn:{}};D.st=r.st;changed=true}
+  if(r.cfg){D=D||{st:[],dn:{}};D.cfg=r.cfg;changed=true}
+  if(r.svis){D=D||{st:[],dn:{}};D.svis=Object.assign({},SVIS_DEF,r.svis);changed=true}
+  if(r.txlog)TXLOG=r.txlog;
+  if(changed&&D){try{localStorage.setItem('dataJ',JSON.stringify(D))}catch(e){}}
+}
+
+const dn=()=>{
+  const m=Object.assign({},(D&&D.dn)||{}),T=Date.now(),E=['',0,0,0,''];
+  for(const r in peers){const p=peers[r];if(T-p.t>20000){delete peers[r];continue}const b=m[r]||E;m[r]=[0,1,2,3,4].map(i=>b[i]||p.v[i])}
+  for(const r in lokal){const b=m[r]||E,l=lokal[r];m[r]=[0,1,2,3,4].map(i=>l[i]||b[i])}
+  return m;
+};
+
+function rows(){
+  const m=dn();
+  return ((D&&D.st)||[]).map(a=>{
+    const d=m[a[0]]||['',0,0,0,''];
+    return{r:a[0],nama:a[1],ayah:a[2],ibu:a[3],alamat:a[4],kelas:a[5],no:a[6]!==undefined?a[6]:a[0]-2,rombongan:a[7]||'',kodeQr:a[8]||'',sesi:a[9]||'',datang:d[0],keluar:d[1],panggil:d[2],masuk:d[3],batas:d[4]};
+  });
+}
+
+function cariSantriByKode(k){
+  const clean=String(k||'').trim();
+  if(!clean)return null;
+  const upper=clean.toUpperCase();
+  const byQr=rows().find(x=>String(x.kodeQr||'').trim().toUpperCase()===upper);
+  if(byQr)return byQr;
+  const n=parseInt(clean,10);
+  if(isNaN(n))return null;
+  return rows().find(x=>Number(x.no)===n)||null;
+}
+
+const wali=r=>r.ayah||r.ibu||'(tanpa nama wali)',gkey=r=>((r.ayah||r.ibu)?wali(r)+'|'+r.alamat:'#'+r.r).toLowerCase();
+
+let AN=[];try{AN=JSON.parse(localStorage.getItem('antrianJ')||'[]').filter(o=>o&&!NO_QUEUE_AKSI.has(o.aksi))}catch(e){}
+const simAn=()=>{try{localStorage.setItem('antrianJ',JSON.stringify(AN))}catch(e){}};
+const FLY=new Set(),zz=ms=>new Promise(z=>setTimeout(z,ms));
+
+async function kirim(o){
+  const pakaiQueue=!NO_QUEUE_AKSI.has(o.aksi);
+  if(!o.id){
+    o.id=Date.now()+'_'+Math.random().toString(36).slice(2,6);
+    if(pakaiQueue){AN.push(o);simAn()}
+  }
+  if(FLY.has(o.id))return;
+  FLY.add(o.id);
+  const maxTry=pakaiQueue?4:1;
+  try{
+    for(let i=0;i<maxTry;i++){
+      try{
+        const res=await apiFetch(API,{
+          method:'POST',
+          body:Object.assign({pin:PIN,loket:LOKET,client:MODE.toUpperCase()},o),
+          timeoutMs:o.aksi==='sesi_save'?35000:25000
+        });
+        const r=res.data;
+        if(r.status==='OK'){
+          OFFLINE_CACHE=false;
+          logNet(true,MODE.toUpperCase(),o.aksi,res.ms,'');
+          perf.post=res.ms;showPerf();
+          if(pakaiQueue){AN=AN.filter(a=>a.id!==o.id);simAn()}
+          simpan(r);
+          (o.rows||[]).forEach(x=>delete lokal[x]);
+          return r;
+        }
+        if(r.status==='PIN_SALAH'){
+          if(pakaiQueue){AN=AN.filter(a=>a.id!==o.id);simAn()}
+          resetPin();login('PIN salah atau telah diubah. Silakan masuk ulang.');
+          return r;
+        }
+        if(r.status==='BUKAN_ADMIN'){
+          if(pakaiQueue){AN=AN.filter(a=>a.id!==o.id);simAn()}
+          alert('Hanya untuk admin: masuk dengan PIN admin.');
+          return r;
+        }
+        logNet(false,MODE.toUpperCase(),o.aksi,res.ms,r.pesan||r.status||'ERR');
+        if(!pakaiQueue)return r;
+        await zz(800*(i+1));
+      }catch(e){
+        logNet(false,MODE.toUpperCase(),o.aksi,0,e.message);
+        $('#st').textContent='⚠ '+e.message;
+        if(!pakaiQueue)return{status:'ERROR',pesan:e.message};
+        if(i<maxTry-1)await zz(1500*(i+1));
+      }
+    }
+    return{status:'ERROR',pesan:'Gagal terkirim, disimpan di antrean offline'};
+  }finally{
+    FLY.delete(o.id);
+  }
+}
+
+function resetPin(){
+  PIN='';
+  try{localStorage.removeItem('pinJ')}catch(e){}
+  const p=$('#pin');if(p)p.value='';
+}
+
+function login(msg){
+  $('#lg').style.display='flex';
+  if(msg)$('#st').textContent='⚠ '+msg;
+  $('#pin').focus();
+}
+
+async function mulai(){
+  const inputPin=$('#pin').value.trim();
+  PIN=inputPin||PIN;
+  if(!PIN)return login();
+  try{
+    const r=await q({action:'list'});
+    if(r.status==='PIN_SALAH'){resetPin();return login('PIN salah')}
+    if(r.status==='SIBUK'){setTimeout(mulai,1500);return}
+    if(['admin','cek','pantau'].includes(MODE)&&!r.admin){
+      resetPin();
+      alert('Mode ini memerlukan PIN admin');
+      return login('Mode ini memerlukan PIN admin');
+    }
+    localStorage.setItem('pinJ',PIN);
+    $('#lg').style.display='none';
+    OFFLINE_CACHE=false;
+    D={st:r.st||[],dn:r.dn||{},v:r.v||'',cfg:r.cfg||{batas:'15:00:00'},svis:Object.assign({},SVIS_DEF,r.svis||{})};
+    ver=D.v;if(r.txlog)TXLOG=r.txlog;simpan(r);
+    $('#st').textContent='● Tersambung · '+jam();
+    jalan();
+  }catch(e){
+    if(D){
+      OFFLINE_CACHE=true;
+      $('#lg').style.display='none';
+      $('#st').textContent='⚠ OFFLINE (menampilkan cache lokal) · '+e.message;
+      jalan();
+    }else{
+      alert('Gagal terhubung ke server:\n'+e.message);
+      login(e.message);
+    }
+  }
+}
+
+$('#go').onclick=mulai;$('#pin').onkeydown=e=>{if(e.key==='Enter')mulai()};
+let jalanOk=false;
+function jalan(){
+  if(jalanOk)return;jalanOk=true;
+  startFB();
+  AN.slice().forEach(o=>kirim(o));
+  setInterval(()=>{if($('#lg').style.display!=='flex')AN.slice().forEach(o=>kirim(o))},25000);
+  if(MODE==='call')initCall();
+  else if(MODE==='cek')initCek();
+  else if(MODE==='admin')initAdmin();
+  else if(MODE==='tv')initTV();
+  else if(MODE==='pantau')initPantau();
+  else if(MODE==='cis'||MODE==='cos')initCis();
+  else initCiws();
+
+  const segar=async()=>{
+    if($('#lg').style.display==='flex')return;
+    try{
+      const r=await q({action:'dyn',sejak:ver});
+      if(r.status==='PIN_SALAH'){resetPin();return login('PIN salah')}
+      OFFLINE_CACHE=false;
+      $('#st').textContent='● Tersambung · diperiksa '+jam();
+      if(r.ts)SO=r.ts-Date.now();
+      if(r.status==='OK'){
+        if(r.dn)D.dn=r.dn;
+        if(r.v!==undefined)D.v=ver=r.v;
+        if(r.cfg)D.cfg=r.cfg;
+        if(r.svis)D.svis=Object.assign({},SVIS_DEF,r.svis);
+        if(r.txlog)TXLOG=r.txlog;
+        try{localStorage.setItem('dataJ',JSON.stringify(D))}catch(e){}
+        if(MODE==='call')tampilCall();
+        else if(MODE==='admin')adminRefresh();
+        else if(MODE==='tv')tvRefresh();
+        else if(MODE==='pantau')pantauTickData();
+        else cari();
+      }
+    }catch(e){
+      $('#st').textContent='● Koneksi bermasalah: '+e.message;
+    }
+  };
+  window.segar=segar;
+  (function loop(){
+    segar().then(()=>setTimeout(loop,fbOn?(MODE==='call'||MODE==='admin'||MODE==='tv'?4000:10000):(MODE==='call'||MODE==='admin'||MODE==='tv'?2000:4000)));
+  })();
+  setInterval(async()=>{
+    if(listBusy||$('#lg').style.display==='flex')return;
+    listBusy=true;
+    try{
+      const r=await q({action:'list'});
+      if(r.status==='OK'){
+        D={st:r.st||[],dn:r.dn||{},v:r.v||'',cfg:r.cfg||{batas:'15:00:00'},svis:Object.assign({},SVIS_DEF,r.svis||{})};
+        ver=D.v;if(r.txlog)TXLOG=r.txlog;
+        try{localStorage.setItem('dataJ',JSON.stringify(D))}catch(e){}
+        if(MODE==='tv')tvRefresh();
+      }
+    }catch(e){}finally{listBusy=false}
+  },60000);
+}
 // ===== FIREBASE =====
 const DEBUG=UP.get('debug')==='1',CID=Math.random().toString(36).slice(2,8),peers={},perf={post:0,ack:0,peer:0};let DB=null,OFF=0,fbOn=false;
 function showPerf(){if(!DEBUG)return;const p=$('#perf');p.style.display='block';p.textContent='⚡ Firebase '+(!FIREBASE.databaseURL?'tidak diisi':DB?(fbOn?'ON':'putus'):'memuat…')+' · simpan '+perf.post+'ms · ack '+perf.ack+'ms · sinyal masuk '+perf.peer+'ms'}
@@ -339,7 +564,7 @@ function buka(a){cur=a;$('#mt').textContent=wali(a[0])+' — '+kota(a[0].alamat)
 $('#no').onclick=()=>{$('#md').style.display='none';$('#q')&&$('#q').focus()};
 $('#yes').onclick=()=>{const s=[...document.querySelectorAll('#ml input:checked')].map(c=>cur[+c.dataset.i]);$('#md').style.display='none';
   if(!s.length){sWarn();return tampilHasil(true,'SUDAH CHECK-IN','Semua anak wali ini sudah tercatat masuk.')}
-  const t=jam();s.forEach(r=>lokal[r.r]=[t,0,0]);sOk();emit('checkin',s.map(r=>r.r),t);
+  const t=jam();s.forEach(r=>lokal[r.r]=[t,0,0,0,'']);sOk();emit('checkin',s.map(r=>r.r),t);
   tampilHasil(false,'✔ CHECK-IN TERCATAT',s.map(r=>esc(r.nama)).join(' & ')+'<div class="sub" style="color:#fff">bin '+esc(wali(s[0]))+' · '+esc(kota(s[0].alamat))+' · '+t+'</div>');
   kirim({aksi:'checkin',rows:s.map(r=>r.r),tj:t}).then(r=>{if(r&&r.sudah&&r.sudah.length){sWarn();$('#st').textContent='ℹ Sebagian sudah tercatat oleh petugas lain'}});$('#q').value='';hit=[];$('#res').innerHTML=''};
 document.addEventListener('keydown',e=>{if($('#md').style.display==='flex'){if(e.key==='Escape')$('#no').click()}});
@@ -367,7 +592,7 @@ function initCis(){
   q2.oninput=()=>{const s=q2.value.trim().toLowerCase(),el=$('#res');if(s.length<2){el.innerHTML='';return}hit=rows().filter(r=>r.nama.toLowerCase().includes(s)).slice(0,8);el.innerHTML=hit.map((r,i)=>'<div class="item" data-i="'+i+'"><b>'+esc(r.nama)+'</b> — '+esc(r.kelas)+(r.sesi?' · '+esc(r.sesi):'')+'</div>').join('')||'<div class="item">Tidak ditemukan</div>'};
   $('#res').onclick=e=>{const it=e.target.closest('.item');if(it&&hit[+it.dataset.i]){(MODE==='cos'?hasilCos:hasilRow)(hit[+it.dataset.i]);q2.value='';$('#res').innerHTML='';sc.focus()}}}
 function scan(k){const t=Date.now();if(k===lastK&&t-lastT<2000)return;lastK=k;lastT=t;
-  const n=parseInt(k,10),r=isNaN(n)?null:rows().find(x=>Number(x.no)===n);
+  const r=cariSantriByKode(k);
   if(!r){sErr();return tampilHasil('bad','BARCODE TIDAK DIKENAL','Isi: '+esc(k))}
   ;(MODE==='cos'?hasilCos:hasilRow)(r)}
 function hasilRow(r){
@@ -785,24 +1010,18 @@ function bangunST(){
 
     const btn=$('#sesiSave');
     btn.disabled=true;
+    const t0=Date.now();
     setSesiStatus('#fbbf24','⏳ Menyimpan <code>sesi_config</code> &amp; menyinkronkan kolom Z (SESI) + V (BATAS KEMBALI KHUSUS) di Data Pusat…');
     try{
-      const t0=Date.now();
-      const resp=await fetch(API,{
-        method:'POST',
-        body:JSON.stringify({pin:PIN,client:'ADMIN',aksi:'sesi_save',sesi_config:sesiDraft})
-      });
-      const r=await resp.json();
-      if(r.status==='PIN_SALAH'){btn.disabled=false;return login();}
-      if(r.status==='BUKAN_ADMIN'){btn.disabled=false;return setSesiStatus('#f87171','❌ Hanya PIN admin yang dapat menyimpan sesi.');}
-      if(r.status!=='OK'){
-        logNet(false,'ADMIN','sesi_save',Date.now()-t0,r.pesan||r.status||'ERROR');
-        setSesiStatus('#f87171','❌ Gagal: '+esc(r.pesan||r.status||'Terjadi kesalahan server (pastikan Code.gs sudah di-deploy New Version).'));
-        btn.disabled=false;
+      const r=await kirim({aksi:'sesi_save',sesi_config:sesiDraft});
+      if(!r||r.status==='PIN_SALAH'||r.status==='BUKAN_ADMIN'){
+        setSesiStatus('#f87171','❌ '+(r&&r.status==='BUKAN_ADMIN'?'Hanya PIN admin yang dapat menyimpan sesi.':'Gagal menyimpan sesi.'));
         return;
       }
-      logNet(true,'ADMIN','sesi_save',Date.now()-t0,'');
-      simpan(r);
+      if(r.status!=='OK'){
+        setSesiStatus('#f87171','❌ Gagal: '+esc(r.pesan||r.status||'Terjadi kesalahan server (pastikan Code.gs sudah di-deploy New Version).'));
+        return;
+      }
       sesiDraft=parseSesiCfg(r.sesi_config||svisCfg().sesi_config);
       sesiLoaded=true;sesiDirty=false;
       emit('svis',[0]);
@@ -815,7 +1034,6 @@ function bangunST(){
         (sc.unmapped?' · <span style="color:#fde68a">'+sc.unmapped+' santri belum masuk sesi ('+esc((sc.unmapped_kelas||[]).join(', '))+')</span>':' · Semua santri terpetakan!')
       );
     }catch(err){
-      logNet(false,'ADMIN','sesi_save',0,err.message);
       setSesiStatus('#f87171','❌ Gagal terhubung ke server: '+esc(err.message));
     }finally{
       btn.disabled=false;
@@ -850,20 +1068,23 @@ function bangunST(){
       konsultasi_url:$('#svKonUrl').value.trim(),
       konsultasi_pin:$('#svKonPin').value.trim()
     };
-    D.svis=Object.assign({},D.svis||{},pl);
+    const cleanSvis=Object.assign({},pl);delete cleanSvis.aksi;
+    D.svis=Object.assign({},SVIS_DEF,D.svis||{},cleanSvis);
     $('#svMsg').style.color='#fbbf24';
     $('#svMsg').textContent='Menyimpan ke Config_SVIS…';
     const r=await kirim(pl);
-    emit('svis',[0]);
-    if(r&&r.status==='OK'&&r.svis){
-      $('#svMsg').style.color='#34d399';
-      $('#svMsg').textContent='✔ Tersimpan ke Config_SVIS ('+jam()+')';
-    }else if(r&&r.status==='OK'&&!r.svis){
-      $('#svMsg').style.color='#f87171';
-      $('#svMsg').textContent='⚠ Apps Script belum di-deploy New Version!';
+    if(r&&r.status==='OK'){
+      emit('svis',[0]);
+      if(r.svis){
+        $('#svMsg').style.color='#34d399';
+        $('#svMsg').textContent='✔ Tersimpan ke Config_SVIS ('+jam()+')';
+      }else{
+        $('#svMsg').style.color='#f87171';
+        $('#svMsg').textContent='⚠ Apps Script belum di-deploy New Version!';
+      }
     }else{
-      $('#svMsg').style.color='#fbbf24';
-      $('#svMsg').textContent='⚠ Antre disimpan (cek koneksi)';
+      $('#svMsg').style.color='#f87171';
+      $('#svMsg').textContent='❌ Gagal simpan: '+((r&&r.pesan)||'cek koneksi / Code.gs');
     }
   };
   $('#svTtsTest').onclick=()=>{
@@ -876,8 +1097,8 @@ function bangunST(){
     $('#svBrMsg').style.color='#fbbf24';
     $('#svBrMsg').textContent='Mengirim siaran ke Layar SVIS TV…';
     const r=await kirim({aksi:'siaran_cepat',jenis:jenis,judul:judul,teks:teks,suara_teks:suaraTeks||teks,plat:plat||'',kind:kindOverride||'',cd:cdOverride||''});
-    emit('siaran_cepat',[0],jenis);
     if(r&&r.status==='OK'){
+      emit('siaran_cepat',[0],jenis);
       $('#svBrMsg').style.color='#34d399';
       $('#svBrMsg').textContent='✔ Siaran "'+judul+'" terkirim ke TV ('+jam()+')';
     }else{
@@ -970,8 +1191,9 @@ function renderST(){
   if(!D||!$('#tbS'))return;
   const sk=$('#sk'),kls=[...new Set(D.st.map(a=>a[5]))].sort();
   if(sk.options.length!==kls.length+1){
+    const prev=sk.value;
     sk.innerHTML='<option value="">Semua kelas</option>'+kls.map(k=>'<option>'+esc(k)+'</option>').join('');
-    sk.value=fK||'';
+    if(!sk.dataset.init){sk.value=fK||'';sk.dataset.init='1'}else sk.value=prev||'';
   }
   const bd=$('#bdef');if(document.activeElement!==bd)bd.value=BT();
   const sv=svisCfg();
@@ -1012,7 +1234,7 @@ function bangunSC(){
 function modeA(){const f=$('#jfix').checked,t=$('#jtt').value;$('#modeA').className='modeA '+aksiA;$('#modeA').textContent=(aksiA==='keluar'?'➡ CHECK-IN KELUAR':'⬅ CHECK-OUT KEMBALI')+' · '+(f?'jam tetap '+(t.length===5?t+':00':t):'jam saat discan')}
 function logAdd(c,t){logA.unshift('<div class="lg '+c+'"><b>'+jam()+'</b> '+t+'</div>');logA=logA.slice(0,14);$('#logA').innerHTML=logA.join('')}
 function scanA(k){const t=Date.now();if(k===lastA&&t-lastAT<2000)return;lastA=k;lastAT=t;
-  const n=parseInt(k,10),r=isNaN(n)?null:rows().find(x=>Number(x.no)===n);
+  const r=cariSantriByKode(k);
   if(!r){sErr();return logAdd('rd','BARCODE TIDAK DIKENAL · '+esc(k))}
   let jf=$('#jfix').checked?$('#jtt').value:'';if(jf&&jf.length===5)jf+=':00';const jm=jf||jam();
   if(aksiA==='keluar'){if(r.keluar){sWarn();return logAdd('yl',esc(r.nama)+' · sudah keluar '+esc(r.keluar))}lokal[r.r]=[r.datang,jm,r.panggil]}
@@ -1034,8 +1256,8 @@ function initCek(){
   scannerTes();jalankanCek()}
 function scannerTes(){const t=$('#ct');let ts=[],tm=null;const out=(c,x)=>'<div class="lg '+c+'">'+x+'</div>';
   t.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(t.value){$('#ctOut').innerHTML=out('yl','⚠️ Ada karakter masuk ('+esc(t.value)+') tetapi <b>tidak ada Enter</b> — scan kode "Add CR/Enter" di buku panduan scanner');t.value=''}},1500)};
-  t.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(tm);const k=t.value.trim(),d=ts.length>1?(ts[ts.length-1]-ts[0])/(ts.length-1):0,n=parseInt(k,10),r=D&&!isNaN(n)?rows().find(x=>Number(x.no)===n):null;ts=[];t.value='';
-      $('#ctOut').innerHTML=out('gr','✅ Enter diterima')+out(/^\d{3}$/.test(k)?'gr':'yl',(/^\d{3}$/.test(k)?'✅':'⚠️')+' Isi: "'+esc(k)+'" ('+k.length+' karakter'+(/^\d{3}$/.test(k)?'':', seharusnya 3 digit')+')')+out(!d||d<60?'gr':'yl',(!d||d<60?'✅':'⚠️')+' Kecepatan: '+(d?Math.round(d)+' ms/karakter':'-')+(!d||d<60?'':' (lambat — diketik manual atau scanner bermasalah)'))+(r?out('gr','✅ Kartu '+esc(k)+' = <b>'+esc(r.nama)+'</b> ('+esc(r.kelas)+(r.sesi?' · '+esc(r.sesi):'')+')'):out('rd','❌ Nomor '+esc(k)+' tidak ada di data santri'))}
+  t.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(tm);const k=t.value.trim(),d=ts.length>1?(ts[ts.length-1]-ts[0])/(ts.length-1):0,r=D?cariSantriByKode(k):null;ts=[];t.value='';
+      $('#ctOut').innerHTML=out('gr','✅ Enter diterima')+out(/^\d{3}$/.test(k)||r?'gr':'yl',(/^\d{3}$/.test(k)||r?'✅':'⚠️')+' Isi: "'+esc(k)+'" ('+k.length+' karakter)')+out(!d||d<60?'gr':'yl',(!d||d<60?'✅':'⚠️')+' Kecepatan: '+(d?Math.round(d)+' ms/karakter':'-')+(!d||d<60?'':' (lambat — diketik manual atau scanner bermasalah)'))+(r?out('gr','✅ Kartu '+esc(k)+' = <b>'+esc(r.nama)+'</b> ('+esc(r.kelas)+(r.sesi?' · '+esc(r.sesi):'')+')'):out('rd','❌ Kode/Nomor '+esc(k)+' tidak ada di data santri'))}
     else if(e.key.length===1)ts.push(performance.now())}}
 async function cekFB(add){
   if(!FIREBASE.databaseURL){add('Firebase','warn','databaseURL kosong — hanya polling (lebih lambat)');return}
@@ -1658,8 +1880,12 @@ function initPantau(){
   document.querySelectorAll('[data-rt]').forEach(b=>b.onclick=async()=>{
     $('#ptRtMsg').textContent='Mengirim sinyal remote_test ('+b.dataset.rt+')…';
     const r=await kirim({aksi:'remote_test',test_type:b.dataset.rt});
-    emit('remote_test',[0],b.dataset.rt);
-    $('#ptRtMsg').textContent=r&&r.status==='OK'?'✔ Sinyal "'+b.dataset.rt+'" terkirim ke Layar TV!':'⚠ Gagal mengirim sinyal';
+    if(r&&r.status==='OK'){
+      emit('remote_test',[0],b.dataset.rt);
+      $('#ptRtMsg').textContent='✔ Sinyal "'+b.dataset.rt+'" terkirim ke Layar TV!';
+    }else{
+      $('#ptRtMsg').textContent='⚠ Gagal mengirim sinyal';
+    }
   });
 
   runHealthChecks();
@@ -1683,9 +1909,28 @@ async function runHealthChecks(){
   $('#ptSummary').textContent='Memeriksa seluruh endpoint…';
   const sv=svisCfg(),d=tglTodayKey(),[y,m,day]=d.split('-');
   const checks=await Promise.all([
-    probe(async()=>{const r=await fetch(API+'?'+new URLSearchParams({pin:PIN,action:'dyn',sejak:'0',client:'PANTAU'}));const j=await r.json();if(j.status==='PIN_SALAH')throw new Error('PIN salah');return{http:r.status,det:'Exec server: '+(j.execution_ms||0)+' ms'}}),
-    probe(async()=>{const r=await fetch(API+'?'+new URLSearchParams({pin:PIN,action:'svis_get',client:'PANTAU'}));const j=await r.json();if(!j.svis)throw new Error('Config_SVIS kosong — deploy ulang Apps Script New Version');const sc=parseSesiCfg(j.svis.sesi_config);return{http:r.status,det:'S1 '+(j.svis.sesi1_buka||'-')+'-'+(j.svis.sesi1_tutup||'-')+' · S2 '+(j.svis.sesi2_buka||'-')+'-'+(j.svis.sesi2_tutup||'-')+' · Multi-Sesi: '+sc.length}}),
-    probe(async()=>{const u=sv.konsultasi_url;if(!u)throw new Error('URL Konsultasi kosong');const r=await fetch(u,{method:'POST',body:JSON.stringify({aksi:'ping',pin:sv.konsultasi_pin||PIN})});const j=await r.json();if(j.status==='PIN_SALAH')return{st:'ok',http:r.status,det:'Endpoint Aktif (atur PIN Konsultasi di Admin jika berbeda)'};return{http:r.status,det:'Status: '+(j.status||'OK')}}),
+    probe(async()=>{
+      const res=await apiFetch(API+'?'+new URLSearchParams({pin:PIN,action:'dyn',sejak:'0',client:'PANTAU'}),{timeoutMs:15000});
+      const j=res.data;
+      if(j.status==='PIN_SALAH')throw new Error('PIN salah');
+      if(j.status==='ERROR')throw new Error(j.pesan||'Server error');
+      return{http:res.status,det:'Exec server: '+(j.execution_ms||0)+' ms'};
+    }),
+    probe(async()=>{
+      const res=await apiFetch(API+'?'+new URLSearchParams({pin:PIN,action:'svis_get',client:'PANTAU'}),{timeoutMs:15000});
+      const j=res.data;
+      if(j.status==='PIN_SALAH')throw new Error('PIN salah');
+      if(!j.svis)throw new Error('Config_SVIS kosong — deploy ulang Apps Script New Version');
+      const sc=parseSesiCfg(j.svis.sesi_config);
+      return{http:res.status,det:'S1 '+(j.svis.sesi1_buka||'-')+'-'+(j.svis.sesi1_tutup||'-')+' · S2 '+(j.svis.sesi2_buka||'-')+'-'+(j.svis.sesi2_tutup||'-')+' · Multi-Sesi: '+sc.length};
+    }),
+    probe(async()=>{
+      const u=sv.konsultasi_url;if(!u)throw new Error('URL Konsultasi kosong');
+      const res=await apiFetch(u,{method:'POST',body:{aksi:'ping',pin:sv.konsultasi_pin||PIN},timeoutMs:15000});
+      const j=res.data;
+      if(j.status==='PIN_SALAH')return{st:'ok',http:res.status,det:'Endpoint Aktif (atur PIN Konsultasi di Admin jika berbeda)'};
+      return{http:res.status,det:'Status: '+(j.status||'OK')};
+    }),
     probe(async()=>{const r=await fetch('https://api.myquran.com/v2/sholat/jadwal/1213/'+y+'/'+m+'/'+day);const j=await r.json();if(!j.status)throw new Error('Jadwal invalid');return{http:r.status,det:'Maghrib '+j.data.jadwal.maghrib+' WIB'}}),
     probe(async()=>{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=-6.9765&longitude=108.4841&current=temperature_2m&timezone=Asia%2FJakarta');const j=await r.json();if(!j.current||j.current.temperature_2m===undefined)throw new Error('Data cuaca kosong');return{http:r.status,det:'Suhu Kuningan '+j.current.temperature_2m+'°C'}}),
     probe(async()=>{const p=parseYT(sv.youtube_url);if(!p.vid&&!p.list)return{st:'warn',http:'—',det:'URL YouTube belum diisi di Admin'};const u=p.vid?('https://www.youtube.com/watch?v='+p.vid):('https://www.youtube.com/playlist?list='+p.list);const r=await fetch('https://www.youtube.com/oembed?url='+encodeURIComponent(u)+'&format=json');if(!r.ok)throw new Error('Video tidak tersedia / tidak embeddable');const j=await r.json();return{http:r.status,det:'Valid: '+String(j.title||'OK').slice(0,45)}})
@@ -1874,7 +2119,6 @@ if(LAYAR){
     due.forEach(k=>sudah.push(k+(jm('sesi'+EV[k].s+'_'+EV[k].f)||jm('jam_tutup'))));localStorage.setItem(kunci+MODE,JSON.stringify(sudah));
     const a=rakit(due[0]);tampil(a,a.merah?300:60);
   };
-  const cocok=matchInterval15ThenEvery5;matchInterval15ThenEvery5=(d,akhir)=>akhir===1200?cocok(d,akhir):null;
   const jaga=tvSpeakGuarded;tvSpeakGuarded=(...a)=>{if(!cur)jaga(...a)};
   const tick0=tvClockTick;tvClockTick=()=>{tick0();gambar()};
   const ref0=tvRefresh;tvRefresh=()=>{sinkron();ref0()};
@@ -1901,7 +2145,8 @@ const admin0=initAdmin;initAdmin=()=>{admin0();
   $('#tkSave').onclick=async()=>{catat();const json=JSON.stringify(c);localStorage.setItem('svis_teks',json);
     const pl={aksi:'svis_save',teks_layar:json};
     ['youtube_url','running_text','durasi_maks','jam_tutup','sesi1_buka','sesi1_tutup','sesi2_buka','sesi2_tutup','konsultasi_url','konsultasi_pin'].forEach(n=>pl[n]=svisCfg()[n]);
-    $('#tkMsg').textContent='Menyimpan…';const r=await kirim(pl);emit('svis',[0]);
+    $('#tkMsg').textContent='Menyimpan…';const r=await kirim(pl);
+    if(r&&r.status==='OK')emit('svis',[0]);
     $('#tkMsg').textContent=r&&r.svis&&r.svis.teks_layar===json?'✔ Tersimpan di server':'⚠ Hanya tersimpan di browser ini. Tambahkan kunci teks_layar di Apps Script.'};
 };
 
@@ -1916,7 +2161,8 @@ const pantau0=initPantau;initPantau=()=>{pantau0();
     row.innerHTML=[jam(),k?EV[k].label:'Stop / Reset',!k?'Normal':a.merah?'Merah 00:00':'Biru INFO','Mengirim…'].map(x=>'<span>'+esc(x)+'</span>').join('');$('#ujiLog').prepend(row);
     const msg={jenis:jenis,n:n};if(window.BroadcastChannel){const b=new BroadcastChannel('svis');b.postMessage(msg);b.close()}else localStorage.setItem('svis_cmd',JSON.stringify(msg));
     const r=await kirim({aksi:'siaran_cepat',jenis:jenis,judul:a.judul,teks:a.sub,suara_teks:a.tts,plat:'',kind:k?(a.merah?'habis':'siaran'):'clear',cd:a.merah?'00:00':'INFO'});
-    emit('siaran_cepat',[0],jenis);row.lastChild.textContent=r&&r.status==='OK'?'✔ Terkirim':'⚠ Gagal / antre';
+    if(r&&r.status==='OK')emit('siaran_cepat',[0],jenis);
+    row.lastChild.textContent=r&&r.status==='OK'?'✔ Terkirim':'⚠ Gagal / antre';
   };
   document.querySelectorAll('[data-uji]').forEach(b=>b.onclick=()=>{run++;kirimUji(0,b.dataset.uji)});
   $('#sqGo').onclick=async()=>{const me=++run,s=$('#sqT').value,j=Math.max(6,+$('#sqJ').value||10);
